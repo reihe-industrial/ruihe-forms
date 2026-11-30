@@ -372,6 +372,7 @@
   </div>
 
 <script src="lib/leaflet.js"></script>
+<script src="lib/outputs.js?v=20261130"></script>
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbx8cp8ArkFb4RXXom9UCR2cAqc8MdU6AZlBznwkSx34tQoYR2xEH0I1oJzouip-fyJJQw/exec';
 // ---------- 讀資料等太久自動重試（115/10/15）----------
@@ -578,6 +579,11 @@ function subsOf_(types, main, zoning) {
 function mainType(types) { return mainOf_(types); }
 function typeClass(t) { return t === '廠房' ? 't-factory' : t === '土地' ? 't-land' : (t === '房屋' || HOUSE_KINDS.indexOf(t) !== -1) ? 't-house' : ''; }
 // 廠房出售：土地均價＝總價÷土地坪數、建物均價＝總價÷建物坪數；其他照原本的單價（115/10/22）
+// 115/11/30 車位價格：總價欄是不含車位的價格時，標清楚
+function mapPkHtml_(r) {
+  var p = window.RuiheOutputs ? RuiheOutputs.parkingFromCell(cell(r, '車位計價'), cell(r, '總價')) : null;
+  return p ? '<div style="font-size:12px;font-weight:400;color:' + (p.sep ? '#b3261e' : '#1f6b3a') + ';">' + esc(p.short) + '</div>' : '';
+}
 function mapUnitHtml_(r) {
   var num = function(v) { var m = String(v || '').replace(/,/g, '').match(/\d+(?:\.\d+)?/); return m ? parseFloat(m[0]) : null; };
   var t = String(cell(r, '總價')).replace(/,/g, ''), m = t.match(/(\d+(?:\.\d+)?)\s*(億|萬)?/), total = m ? parseFloat(m[1]) * (m[2] === '億' ? 10000 : 1) : null;
@@ -731,7 +737,7 @@ function popupHtml(it) {
   var place = [cell(r, '坐落'), cell(r, '地段')].filter(Boolean).join('　');
   return '<div class="pop"><b>' + esc(cell(r, '案件名稱') || '（未填案名）') + '</b>' +
     '<div class="tags">' + tags + '</div>' +
-    '<div class="price">' + esc(cell(r, '總價') || '總價未填') + mapUnitHtml_(r) + '</div>' +
+    '<div class="price">' + esc(cell(r, '總價') || '總價未填') + mapUnitHtml_(r) + mapPkHtml_(r) + '</div>' +
     (place ? '<div>' + esc(place) + '</div>' : '') +
     (area.length ? '<div>' + area.join('｜') + '</div>' : '') +
     (cell(r, '業務人員') ? '<div class="muted">業務：' + esc(cell(r, '業務人員')) + '</div>' : '') +

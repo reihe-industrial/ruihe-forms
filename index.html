@@ -324,6 +324,13 @@
     #remWrap .rem-row .meta { flex: 0 1 auto; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; }
     #remWrap .rem-row .when { flex: 0 0 auto; font-size: 12.5px; }
     #remWrap .rem-row .go { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
+    /* 115/11/30：「相同、需要確認」說明很長，不能擠在窄格子裡重疊：這區每筆佔一整列（一欄），名稱、類型、說明上下排、說明會換行 */
+    #remWrap #bodyDup { grid-template-columns: 1fr; }
+    #remWrap .rem-row.dup { display: block; padding-right: 130px; border-right: none; }
+    #remWrap .rem-row.dup .nm { white-space: normal; overflow: visible; }
+    #remWrap .rem-row.dup .meta { display: block; white-space: normal; }
+    #remWrap .rem-row.dup .when { display: block; white-space: normal; overflow-wrap: anywhere; line-height: 1.6; margin-top: 2px; }
+    @media (max-width: 640px) { #remWrap .rem-row.dup { padding-right: 12px; padding-bottom: 46px; } #remWrap .rem-row.dup .go { top: auto; bottom: 8px; transform: none; } }
     #remWrap .rem-row .go .link-btn, #remWrap .rem-row .go a, #remWrap .rem-row .go button { height: 30px; padding: 0 10px; font-size: 13px; }
     #remWrap .rem-empty, #remWrap .rem-error { grid-column: 1 / -1; }
       .cal-cell.hol .dn { color: #B3261E; }
@@ -524,7 +531,8 @@
     </div>
   </div>
 
-<script src="lib/match.js?v=20261021c"></script>
+<script src="lib/outputs.js?v=20261130"></script>
+<script src="lib/match.js?v=20261130"></script>
 <script>
 var GOOGLE_CLIENT_ID = '145144542151-spm8h66cenm8pdshn3rrf4p3964emp55.apps.googleusercontent.com';
 var OBJ_API = 'https://script.google.com/macros/s/AKfycbx8cp8ArkFb4RXXom9UCR2cAqc8MdU6AZlBznwkSx34tQoYR2xEH0I1oJzouip-fyJJQw/exec';      // 物件後端（登入、合約提醒）

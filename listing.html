@@ -473,7 +473,8 @@
     <a href="secretary.html" data-key="secretary" data-auth="1" data-roles="秘書,管理員" style="display:none;">後台管理</a>
     <a href="help.html" data-key="help" data-auth="1" style="display:none;">使用說明</a>
   </nav>
-  <script src="lib/match.js?v=20261021c"></script>
+  <script src="lib/outputs.js?v=20261130"></script>
+<script src="lib/match.js?v=20261130"></script>
   <script src="lib/clouddraft.js?v=20261109a"></script>
 <script>
   (function() {
@@ -990,6 +991,7 @@ function showConfirmDialog_(title, rows) {
 var PRICE_UNITS = {
   '單價': { '買賣': ['萬/坪', '元/坪'], '租賃': ['元/坪/月', '萬/月', '元/月'] },
   '總價': { '買賣': ['萬', '億', '元'], '租賃': ['萬/月', '元/月'] },
+  '車位總價': { '買賣': ['萬', '元'], '租賃': ['元/月', '萬/月'] },
 };
 function currentCommittalType_() {
   var el = document.querySelector('[data-label="委託種類"]');
@@ -1429,7 +1431,7 @@ var FIELD_CONFIG = {
   '廠房': [
     { label: '案名', type: 'text', required: true, maxlength: 15, hint: '最多15字' },
     { label: '單價', type: 'price', required: true, hint: '填數字並選單位。範例：8 萬/坪、30 元/坪/月、10 萬/月\n填總價或單價其中一個，另一個會用土地坪數換算帶入，可以再修改' },
-    { label: '總價', type: 'price', required: true, hint: '填數字並選單位，盡量取整數。範例：2380 萬\n填總價或單價其中一個，另一個會用土地坪數換算帶入，可以再修改' },
+    { label: '總價', type: 'price', required: true, hint: '填數字並選單位，盡量取整數。範例：2380 萬\n填總價或單價其中一個，另一個會用土地坪數換算帶入，可以再修改\n車位若選「單獨計算」，這裡填不含車位的價格' },
     { label: '底價(萬)', type: 'number', hint: '填數字，單位是萬；沒有底價就空白' },
     { label: '使用狀態', type: 'select-other', required: true, options: ['空置','自用','出租'] },
     { label: '使用狀態補充說明(廠房)', type: 'textarea', hint: '如果上面選擇出租或其他狀況，請補充說明，如：出租中 租金10萬/月 租期115年10月12日到期' },
@@ -1497,6 +1499,8 @@ var FIELD_CONFIG = {
     { label: '停車方式', type: 'select', options: ['坡道/平面','坡道/機械','昇降/平面','昇降/機械','平移/機械','庭院','獨立車庫','機械循環式車位'], group: 'parking', required: true },
     { label: '車位管理費', type: 'text', group: 'parking', required: true },
     { label: '車位說明', type: 'text', group: 'parking', required: true },
+    { label: '車位價格', type: 'select', options: ['含在總價內','單獨計算'], group: 'parking', controlsGroup: 'parkingPrice', showWhen: '單獨計算', hint: '車位有另外計價選「單獨計算」，上面「總價」就填不含車位的價格；車位價格已經算在總價裡就選「含在總價內」' },
+    { label: '車位總價', type: 'price', group: 'parkingPrice', required: true, hint: '填整個車位（所有車位合計）的價格，數字加單位。範例：300 萬；租賃範例：3000 元/月' },
   ],
   '土地': [
     { label: '案名', type: 'text', required: true, maxlength: 15, hint: '最多15字' },
@@ -1547,7 +1551,7 @@ var FIELD_CONFIG = {
     { label: '原契約總價(萬)', type: 'number', required: true, group: 'presale', hint: '填數字，單位是萬' },
     { label: '轉讓證明書', type: 'select', options: ['有', '無'], required: true, group: 'presale', transferCert: true, hint: '選「有」請在這裡上傳轉讓證明書' },
     { label: '案名', type: 'text', required: true, maxlength: 15, hint: '最多15字' },
-    { label: '單價', type: 'price', required: true, hint: '填數字並選單位。範例：8 萬/坪、30 元/坪/月、10 萬/月\n填總價或單價其中一個，另一個會用建物坪數（主建物＋附屬建物＋共同使用面積）換算帶入，可以再修改' },
+    { label: '單價', type: 'price', required: true, hint: '填數字並選單位。範例：8 萬/坪、30 元/坪/月、10 萬/月\n填總價或單價其中一個，另一個會用建物坪數（主建物＋附屬建物＋共同使用面積）換算帶入，可以再修改\n車位若選「單獨計算」，這裡填不含車位的價格' },
     { label: '總價', type: 'price', required: true, hint: '填數字並選單位，盡量取整數。範例：2380 萬\n填總價或單價其中一個，另一個會用建物坪數（主建物＋附屬建物＋共同使用面積）換算帶入，可以再修改' },
     { label: '底價(萬)', type: 'number', hint: '填數字，單位是萬；沒有底價就空白' },
     { label: '使用狀態', type: 'select-other', required: true, options: ['空置','自用','出租','興建中'] },
@@ -1594,6 +1598,8 @@ var FIELD_CONFIG = {
     { label: '停車方式', type: 'select', options: ['坡道/平面','坡道/機械','昇降/平面','昇降/機械','平移/機械','庭院','獨立車庫','機械循環式車位'], group: 'parking', required: true },
     { label: '車位管理費', type: 'text', group: 'parking', required: true },
     { label: '車位說明', type: 'text', group: 'parking', required: true },
+    { label: '車位價格', type: 'select', options: ['含在總價內','單獨計算'], group: 'parking', controlsGroup: 'parkingPrice', showWhen: '單獨計算', hint: '車位有另外計價選「單獨計算」，上面「總價」就填不含車位的價格；車位價格已經算在總價裡就選「含在總價內」' },
+    { label: '車位總價', type: 'price', group: 'parkingPrice', required: true, hint: '填整個車位（所有車位合計）的價格，數字加單位。範例：300 萬；租賃範例：3000 元/月' },
     { label: '屋主是否一年內取得', type: 'select', options: YES_NO, required: true, group: 'acquire' },
     { label: '資訊為實價登錄或屋主提供?', type: 'select-other', options: ['實價登錄','屋主提供'], required: true, group: 'acquire', hint: '都不是的話選「其他」，寫資料是從哪裡來的' },
     { label: '取得年月', type: 'roc-month', required: true, hint: '請選擇年月。年份可以輸入民國年（例如 113）或西元年（例如 2024）', group: 'acquire' },
@@ -2965,6 +2971,10 @@ function toggleGroup(groupName, show) {
   document.querySelectorAll('[data-group="' + groupName + '"]').forEach(function(el) {
     el.style.display = show ? '' : 'none';
   });
+  if (groupName === 'parking') { // 車位總價要等「有車位」而且「車位價格＝單獨計算」才顯示
+    var pp = document.querySelector('#typeFields [data-label="車位價格"]');
+    toggleGroup('parkingPrice', !!show && !!pp && pp.value === '單獨計算');
+  }
 }
 
 // ------------------------------------------------------------
@@ -4089,6 +4099,11 @@ function collectFormValues_(implausibleDateLabels_) {
   if (currentType === '土地' && landParkHidden_()) fieldValues['產業園區名稱(土地)'] = '';
   if (fieldValues['建築能效標示'] === '是') fieldValues['建築能效標示'] = composeEnergy_();
   if (fieldValues['太陽光電發電設備'] === '是') fieldValues['太陽光電發電設備'] = composeSolar_();
+  if (currentType !== '土地') { // 車位價格：沒有車位或不是單獨計算的，不存車位價格／車位總價
+    var hasPark_ = fieldValues['有無車位'] === '有' || fieldValues['有無車位'] === '是';
+    if (!hasPark_) fieldValues['車位價格'] = '';
+    if (!hasPark_ || fieldValues['車位價格'] !== '單獨計算') fieldValues['車位總價'] = '';
+  }
   if (currentType === '房屋') {
     // 成屋不存預售屋欄位、預售屋不存成屋才有的欄位（被隱藏的欄位一律存空白）
     (FIELD_CONFIG['房屋'] || []).forEach(function(f) {
@@ -4420,6 +4435,7 @@ document.getElementById('listingForm').addEventListener('submit', async function
     ['建號', fv_['地段+建號']],
     ['案件坐落', (fv_['詳細地址'] && fv_['案件坐落'] && fv_['詳細地址'].indexOf(fv_['案件坐落']) === 0) ? fv_['詳細地址'] : [fv_['案件坐落'], fv_['詳細地址']].filter(Boolean).join(' ')],
     ['單價／總價', [fv_['單價'], fv_['總價']].filter(Boolean).join('　／　')],
+    ['車位價格', fv_['車位價格'] === '單獨計算' ? ('單獨計算：車位總價 ' + (fv_['車位總價'] || '') + '（上面的總價不含車位）') : (fv_['車位價格'] === '含在總價內' ? '含在總價內（上面的總價已含車位）' : '')],
     ['使用分區', fv_['使用分區']],
     ['國土功能分區', fv_['國土功能分區']],
     ['照片', (photoCount_ || docCount_) ? ((EDIT_MODE ? '新增 ' : '') + '壓縮照片 ' + photoCount_ + ' 張、保留原檔 ' + docCount_ + ' 個') : (EDIT_MODE ? '沒有新增照片' : '沒有上傳照片')],

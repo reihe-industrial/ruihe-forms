@@ -32,6 +32,12 @@
     .price { flex: 0 0 auto; text-align: right; margin-left: auto; }
     .price .big { font-size: 28px; font-weight: 700; color: #b3261e; line-height: 1.1; }
     .price .u { color: var(--muted); font-size: 14px; margin-top: 4px; line-height: 1.6; }
+    .price .pk { margin-top: 6px; line-height: 1.5; }
+    .pk-tag { display: inline-block; font-size: 13px; font-weight: 700; padding: 1px 9px; border-radius: 999px; }
+    .pk-tag.ex { background: #fdecea; color: #b3261e; border: 1px solid #f1b8b3; }
+    .pk-tag.in { background: #e8f3ec; color: #1f6b3a; border: 1px solid #b7d9c3; }
+    .price .pk-add { font-size: 15px; color: #333; margin-top: 2px; }
+    .price .pk-sum { font-size: 15px; color: #b3261e; font-weight: 700; }
     .btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; }
     .btn { height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid var(--brand-dark); background: var(--brand-dark); color: #fff; font-weight: 700; font-size: 14px;
       display: inline-flex; align-items: center; white-space: nowrap; cursor: pointer; text-decoration: none; font-family: inherit; }
@@ -162,10 +168,10 @@
     <div class="lb-bar"><button type="button" id="lbPrev">上一張</button><button type="button" id="lbNext">下一張</button><button type="button" id="lbClose">關閉</button></div>
   </div>
 
-<script src="lib/outputs.js?v=20261109b"></script>
+<script src="lib/outputs.js?v=20261130"></script>
 <script src="lib/leaflet.js"></script>
-<script src="lib/match.js?v=20261021c"></script>
-<script src="lib/dm.js?v=20261109b"></script>
+<script src="lib/match.js?v=20261130"></script>
+<script src="lib/dm.js?v=20261130"></script>
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbx8cp8ArkFb4RXXom9UCR2cAqc8MdU6AZlBznwkSx34tQoYR2xEH0I1oJzouip-fyJJQw/exec';
 function $(id) { return document.getElementById(id); }
@@ -293,12 +299,20 @@ function usedLabels() {
 // 中人比例寫「無」、0、0% 就不顯示（115/11/04）
 function hasRatio(v) { v = String(v || '').trim(); return !!v && !/^(無|没有|沒有|-|－|0+(\.0+)?\s*%?)$/.test(v); }
 function rsText() { var t = F('委託種類'); return /租/.test(t) ? '租' : /買賣|售/.test(t) ? '售' : t; }
+// 115/11/30 車位價格：有車位才算；單獨計算時「總價」不含車位（均價也是用不含車位的總價算）
+function pkInfo_() { var h = F('有無車位'); if (h !== '有' && h !== '是') return null; return RuiheOutputs.parking(F('車位價格'), F('車位總價'), F('總價')); }
+function pkHeadHtml_() {
+  var p = pkInfo_(); if (!p) return '';
+  return '<div class="pk"><span class="pk-tag ' + (p.sep ? 'ex' : 'in') + '">' + esc(p.tag) + '</span></div>' +
+    (p.sep ? '<div class="pk-add">＋ 車位 ' + esc(p.parkTxt || '（金額未填）') + '</div>' + (p.sumTxt ? '<div class="pk-sum">含車位合計 ' + esc(p.sumTxt) + '</div>' : '') : '');
+}
 function unitLines() {
   var total = toWan(F('總價')), out = [];
+  var pk0 = pkInfo_(), exTxt = pk0 && pk0.sep ? '（不含車位）' : '';
   if (D.type === '廠房' && rsText() === '售' && total) {
     var land = num(F('土地面積(m²)')), b = bldTotal();
-    if (land) out.push('土地均價 ' + r2(total / (land / PING)) + ' 萬/坪');
-    if (b) out.push('建物均價 ' + r2(total / b) + ' 萬/坪');
+    if (land) out.push('土地均價 ' + r2(total / (land / PING)) + ' 萬/坪' + exTxt);
+    if (b) out.push('建物均價 ' + r2(total / b) + ' 萬/坪' + exTxt);
   }
   if (!out.length && F('單價')) out.push('單價 ' + F('單價'));
   return out;
@@ -341,7 +355,7 @@ function render() {
   var h = '';
   h += '<div class="card"><div class="head"><div class="head-main"><div class="title">' + esc(F('案名') || '（未填案名）') + '</div><div class="tags">' + tags + '</div>' +
     '<div class="sub">' + subLines.join('<br>') + '</div>' + agentsHtml + '</div>' +
-    '<div class="price"><div class="big">' + esc(F('總價') || '總價未填') + '</div>' + (units.length ? '<div class="u">' + units.map(esc).join('<br>') + '</div>' : '') +
+    '<div class="price"><div class="big">' + esc(F('總價') || '總價未填') + '</div>' + pkHeadHtml_() + (units.length ? '<div class="u">' + units.map(esc).join('<br>') + '</div>' : '') +
     '<div class="btns"><button type="button" class="btn" id="dmBtn">給客戶看（DM）</button><button type="button" class="btn blue" id="tourBtn">業務銷講</button></div>' +
     (D.canEdit ? '<div class="btns" style="margin-top:8px;"><a class="btn ghost" href="listing.html?mode=edit&key=' + encodeURIComponent(D.key) + '">修改</a></div>' : '') +
     '</div></div></div>' + ownerCard;
@@ -546,7 +560,7 @@ function talkHtml(photos, mapUrl) {
   var checks = CHECKS[checkType_()];
   var top = [
     ['類型', [D.type, F('建物類別')].filter(Boolean).filter(function(x, i, a) { return a.indexOf(x) === i; }).join('・') + (rsText() ? '・' + rsText() : '')],
-    ['開價', (F('總價') || '') + (units.length ? '（' + units.join('；') + '）' : '')],
+    ['開價', (F('總價') || '') + (pkInfo_() ? '（' + pkInfo_().short + '）' : '') + (units.length ? '（' + units.join('；') + '）' : '')],
     on('__addrFull') ? ['地址', F('詳細地址') || F('案件坐落')] : (on('__road') ? ['位置', roadPlace_()] : null),
     on('契約編號') ? ['契約編號', F('契約編號')] : null,
     on('委託種類') ? ['委託種類', F('委託種類')] : null,
@@ -585,7 +599,7 @@ function dmHtml(photos, mapUrl) {
   var ph = on('__photos') ? photos : [];
   var fm = dmFeatMap_(on('特色說明') && F('特色說明') ? F('特色說明') : '', on('__map') ? mapUrl : null);
   var body = '<div class="brand"><img src="' + logo + '" alt=""><span>物件介紹</span></div>' +
-    '<div class="inner"><b>' + esc(F('案名')) + '</b><div class="price"><b>' + esc(F('總價') || '') + '</b>' + (units.length ? '<div>' + units.map(esc).join('<br>') + '</div>' : '') + '</div></div>' +
+    '<div class="inner"><b>' + esc(F('案名')) + '</b><div class="price"><b>' + esc(F('總價') || '') + '</b>' + (pkInfo_() ? '<div>' + esc(pkInfo_().short) + '</div>' : '') + (units.length ? '<div>' + units.map(esc).join('<br>') + '</div>' : '') + '</div></div>' +
     '<div class="top">' + top + '</div>' +
     (ph.length ? '<div class="ph' + (ph.length <= 2 ? ' big' : '') + '">' + ph.map(function(s) { return '<img src="' + s + '">'; }).join('') + '</div>' : '') +
     // 115/11/10：物件特色和位置圖並排（左特色、右位置圖），右邊不再空一大塊；只有其中一個就整排
@@ -678,7 +692,7 @@ function dmShortHtml(photos, mapUrl) {
   var tags = [D.type, F('建物類別')].filter(Boolean).filter(function(x, i, a) { return a.indexOf(x) === i; }).join('・') + (rsText() ? '・' + rsText() : '');
   var ph = on('__photos') ? photos : [];
   var body = '<div class="dms"><div class="brand"><img src="' + logo + '" alt=""><span>物件介紹</span></div>' +
-    '<div class="inner"><b>' + esc(F('案名')) + '</b><div class="price"><b>' + esc(F('總價') || '') + '</b>' + (units.length ? '<div>' + units.map(esc).join('<br>') + '</div>' : '') + '</div></div>' +
+    '<div class="inner"><b>' + esc(F('案名')) + '</b><div class="price"><b>' + esc(F('總價') || '') + '</b>' + (pkInfo_() ? '<div>' + esc(pkInfo_().short) + '</div>' : '') + (units.length ? '<div>' + units.map(esc).join('<br>') + '</div>' : '') + '</div></div>' +
     '<div class="sub">' + esc(tags) + (on('__road') && roadPlace_() ? '　｜　' + esc(roadPlace_()) : '') + '</div>' +
     dmPhotoGrid_(ph) +
     '<div class="info' + (on('__map') && mapUrl ? '' : ' nomap') + '"><div>' + (keys.length ? '<h3>物件資訊</h3>' + dmShortKv_(keys) : '') + '</div>' +

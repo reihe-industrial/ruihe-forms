@@ -185,6 +185,10 @@
 .table-wrap.compact th[data-c="租/售"] { width: 50px; }
 .table-wrap.compact th[data-c="契約類型"] { width: 70px; }
 .table-wrap.compact th[data-c="總價"] { width: 86px; }
+.pkx { font-size: 12px; font-weight: 400; margin-top: 2px; line-height: 1.4; color: #333; }
+.pkx .pkt { display: inline-block; font-weight: 700; font-size: 12px; padding: 0 7px; border-radius: 999px; }
+.pkx.ex .pkt { background: #fdecea; color: #b3261e; border: 1px solid #f1b8b3; }
+.pkx.in .pkt { background: #e8f3ec; color: #1f6b3a; border: 1px solid #b7d9c3; }
 .table-wrap.compact th[data-c="單價"] { width: 150px; } /* 115/11/09：土地均價、建物均價各一行 */
 .table-wrap.compact th[data-c="坐落"] { width: 118px; }
 .table-wrap.compact th[data-c="土地面積(坪)"], .table-wrap.compact th[data-c="建物面積(坪)"] { width: 82px; }
@@ -405,8 +409,9 @@
     </div>
   </div>
 
-<script src="lib/match.js?v=20261021c"></script>
-<script src="lib/dm.js?v=20261109b"></script>
+<script src="lib/outputs.js?v=20261130"></script>
+<script src="lib/match.js?v=20261130"></script>
+<script src="lib/dm.js?v=20261130"></script>
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbx8cp8ArkFb4RXXom9UCR2cAqc8MdU6AZlBznwkSx34tQoYR2xEH0I1oJzouip-fyJJQw/exec';
 
@@ -541,7 +546,7 @@ var DESKTOP_QUERY = window.matchMedia('(min-width: 900px)');
 // 卡片上直接顯示的欄位，其他欄位點開才看到
 var C = { type: '類型', name: '案件名稱', rs: '租/售', unit: '單價', total: '總價', place: '坐落',
   section: '地段', land: '土地面積(坪)', bld: '建物面積(坪)', agent: '業務人員', contract: '契約類型' };
-var CARD_LABELS = [C.type, C.name, C.rs, C.contract, C.unit, C.total, C.place, C.land, C.bld, C.agent];
+var CARD_LABELS = [C.type, C.name, C.rs, C.contract, C.unit, C.total, C.place, C.land, C.bld, C.agent, '車位計價'];
 var CONTRACT_ORDER = ['委託', '口約', '訪談紀錄', '授權書'];
 // 契約類型標籤：委託是一般的，其他（口約、訪談紀錄、授權書）用醒目的顏色提醒業務
 function contractTagHtml(v) {
@@ -884,7 +889,7 @@ var KEY_COLS = ['類型', '案件名稱', '租/售', '契約類型', '總價', '
 var openMore = {};
 function tableHtml(list) {
   var cols = KEY_COLS.filter(function(c) { return data.columns.indexOf(c) !== -1; });
-  var rest = data.columns.filter(function(c) { return cols.indexOf(c) === -1; });
+  var rest = data.columns.filter(function(c) { return cols.indexOf(c) === -1 && c !== '車位計價'; });
   var head = cols.map(function(c) {
     var arrow = sortState.label === c ? '<span class="arrow">' + (sortState.dir === 1 ? '▲' : '▼') + '</span>' : '';
     var aria = sortState.label === c ? (sortState.dir === 1 ? 'ascending' : 'descending') : 'none';
@@ -898,6 +903,7 @@ function tableHtml(list) {
       if (c === C.name) return '<td class="name">' + nameLink_(it, v) + '</td>';
       if (c === C.contract) return '<td>' + contractTagHtml(v) + '</td>';
       if (c === C.unit) { var u = unitHtml_(r, cell(r, C.land), cell(r, C.bld)); return '<td class="num">' + (/均價/.test(u) ? u.replace(/<span>/g, '<div style="white-space:nowrap;">').replace(/<\/span>/g, '</div>') : esc(v)) + '</td>'; }
+      if (c === C.total) return '<td class="num">' + esc(dash_(v)) + pkHtml_(r) + '</td>';
       if (NUMERIC_LABELS.indexOf(c) !== -1) return '<td class="num">' + esc(dash_(v)) + '</td>';
       return '<td>' + esc(dash_(v)) + '</td>';
     }).join('');
@@ -918,13 +924,21 @@ document.addEventListener('click', function(e) {
   var k = b.getAttribute('data-more'); openMore[k] = !openMore[k]; applyAndRender();
 });
 // 廠房出售：土地均價＝總價÷土地坪數、建物均價＝總價÷建物坪數；其他照原本的單價（115/10/22）
+// 115/11/30 車位價格：總價欄下面標「不含車位／含車位」；單獨計算的再寫車位金額和合計（總價欄一律是不含車位的價格）
+function pkHtml_(r) {
+  var p = window.RuiheOutputs ? RuiheOutputs.parkingFromCell(cell(r, '車位計價'), cell(r, C.total)) : null;
+  if (!p) return '';
+  return '<div class="pkx ' + (p.sep ? 'ex' : 'in') + '"><span class="pkt">' + esc(p.tag) + '</span>' +
+    (p.sep ? (p.parkTxt ? ' ＋車位 ' + esc(p.parkTxt) : '') + (p.sumTxt ? '<div>合計 ' + esc(p.sumTxt) + '</div>' : '') : '') + '</div>';
+}
 function unitHtml_(r, land, bld) {
   var total = toWan(cell(r, C.total)), rs = String(cell(r, C.rs)), L = firstNumber(land), B = firstNumber(bld);
   var f2 = function(n) { return (Math.round(n * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }); };
   if (/廠房/.test(cell(r, C.type)) && !/租/.test(rs) && !/月/.test(cell(r, C.total)) && total) {
     var out = [];
-    if (L > 0) out.push('<span>土地均價 ' + f2(total / L) + ' 萬/坪</span>');
-    if (B > 0) out.push('<span>建物均價 ' + f2(total / B) + ' 萬/坪</span>');
+    var exT = /^單獨計算/.test(String(cell(r, '車位計價'))) ? '（不含車位）' : '';
+    if (L > 0) out.push('<span>土地均價 ' + f2(total / L) + ' 萬/坪' + exT + '</span>');
+    if (B > 0) out.push('<span>建物均價 ' + f2(total / B) + ' 萬/坪' + exT + '</span>');
     if (out.length) return out.join('');
   }
   return cell(r, C.unit) ? '<span>單價 ' + esc(cell(r, C.unit)) + '</span>' : '';
@@ -944,7 +958,7 @@ function cardsHtml(list) {
     return '<details class="item"><summary>' +
       '<div class="item-top"><span class="item-name">' + nameLink_(it, cell(r, C.name) || '（未填案名）') + '</span>' +
         typeTagHtml(r) + (rs ? '<span class="tag rs">' + esc(rs) + '</span>' : '') + contractTagHtml(cell(r, C.contract)) + '</div>' +
-      '<div class="item-price"><b>' + esc(cell(r, C.total) || '總價未填') + '</b>' +
+      '<div class="item-price"><b>' + esc(cell(r, C.total) || '總價未填') + '</b>' + pkHtml_(r) +
         unitHtml_(r, land, bld) + '</div>' +
       (cell(r, C.place) ? '<div class="item-meta">' + esc(cell(r, C.place)) + '</div>' : '') +
       (area.length ? '<div class="item-meta">' + area.join('｜') + '</div>' : '') +
