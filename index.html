@@ -841,6 +841,8 @@ function loadAnnouncements() {
 }
 // 系統參數：沒登入也讀得到，存在這個瀏覽器給各頁用（自動登出時間、配對、提醒天數）
 function loadSettings() {
+  // 10 分鐘內讀過就不再問後端（少一個請求；管理員改參數最慢 10 分鐘後生效）
+  try { var cs = JSON.parse(localStorage.getItem('ruihe_settings_v1') || 'null'); if (cs && cs.values && Date.now() - cs.at < 10 * 60 * 1000) return; } catch (e) {}
   post(OBJ_API, 'getPublicSettings', []).then(function(res) {
     try { localStorage.setItem('ruihe_settings_v1', JSON.stringify({ values: res.values, at: Date.now() })); } catch (e) {}
     IDLE_LIMIT_MS = ruiheSetting_('idleMinutes', 30) * 60 * 1000;
@@ -860,11 +862,11 @@ function enterPortal(name, code, r) {
   state = { client: null, contract: null, clientErr: '', contractErr: '' };
   if (cached && cached.name === name && cached.scope === 'mine') { state.client = cached.client; state.contract = cached.contract; renderReminders(); }
   loadReminders(false);
-  loadGoogleStatus();
+  setTimeout(loadGoogleStatus, 4000);   // 只是設定區的 Google 登入狀態，不急，晚一點讀，讓首頁先出來
   loadAnnouncements();
   renderDupReminder();
   renderMatchReminder();
-  setTimeout(prefetchPages, 1500);   // 待辦先讀，再預先載入各頁資料
+  setTimeout(prefetchPages, 6000);   // 待辦先讀，再預先載入各頁資料
 }
 function logoutToLogin(msg) {
   setTimeout(function() { if (window.ruiheUpdateNav_) window.ruiheUpdateNav_(); }, 0);
