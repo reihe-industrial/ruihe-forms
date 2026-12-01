@@ -1622,8 +1622,8 @@ var FIELD_CONFIG = {
     { label: '管理費用', type: 'text', hint: '有請寫管理費用金額，無請填0', requiredIf: { label: '管理費', value: '有' } },
     { label: '繳費方式', type: 'select', options: ['月繳','雙月繳','季繳','半年繳','年繳','一次繳'], requiredIf: { label: '管理費', value: '有' }, hint: '管理費選「有」才需要填' },
     { label: '建物朝向', type: 'select', options: DIRECTIONS.concat(['待查']), required: true }, // 115/11/03：當下不知道可以先選「待查」
-    { label: '大門朝向', type: 'select', options: DIRECTIONS, required: true },
-    { label: '落地窗朝向', type: 'select', options: DIRECTIONS, required: true },
+    { label: '大門朝向', type: 'select', options: DIRECTIONS.concat(['待查']), required: true }, // 115/12/01：當下不知道可以先選「待查」
+    { label: '落地窗朝向', type: 'select', options: DIRECTIONS.concat(['待查']), required: true }, // 115/12/01：當下不知道可以先選「待查」
     { label: '附屬設備', type: 'checkbox-other',
       options: ['冷氣','洗衣機','冰箱','熱水器','瓦斯爐','床組','衣櫃','沙發','餐桌','電視','網路','對講機','保全系統','電梯'] },
     { label: '建築能效標示', type: 'select', options: ['是', '否'], required: true, subForm: 'energy', onlyForEntrust: true, hint: '本標的或社區是否有取得建築能效標示。契約類型是「委託」才需要填\n※建築能效標示查詢\nhttps://igbs-tabc.org/igbs/GreenBuilding.aspx' },
