@@ -1622,8 +1622,8 @@ var FIELD_CONFIG = {
     { label: '管理費用', type: 'text', hint: '有請寫管理費用金額，無請填0', requiredIf: { label: '管理費', value: '有' } },
     { label: '繳費方式', type: 'select', options: ['月繳','雙月繳','季繳','半年繳','年繳','一次繳'], requiredIf: { label: '管理費', value: '有' }, hint: '管理費選「有」才需要填' },
     { label: '建物朝向', type: 'select', options: DIRECTIONS.concat(['待查']), required: true }, // 115/11/03：當下不知道可以先選「待查」
-    { label: '大門朝向', type: 'select', options: DIRECTIONS.concat(['待查']), required: true }, // 115/12/01：當下不知道可以先選「待查」
-    { label: '落地窗朝向', type: 'select', options: DIRECTIONS.concat(['待查']), required: true }, // 115/12/01：當下不知道可以先選「待查」
+    { label: '大門朝向', type: 'select', options: DIRECTIONS, required: true },
+    { label: '落地窗朝向', type: 'select', options: DIRECTIONS, required: true },
     { label: '附屬設備', type: 'checkbox-other',
       options: ['冷氣','洗衣機','冰箱','熱水器','瓦斯爐','床組','衣櫃','沙發','餐桌','電視','網路','對講機','保全系統','電梯'] },
     { label: '建築能效標示', type: 'select', options: ['是', '否'], required: true, subForm: 'energy', onlyForEntrust: true, hint: '本標的或社區是否有取得建築能效標示。契約類型是「委託」才需要填\n※建築能效標示查詢\nhttps://igbs-tabc.org/igbs/GreenBuilding.aspx' },
@@ -3795,6 +3795,7 @@ function setKeepOriginal_(item, value) {
     trashUploadedFile_(item);
     item.url = ''; item.fileId = '';
     item.status = 'wait'; item.tries = 0; item.sentSize = item.origSize;
+    persistUploads_();
   } else if (item.status === 'error') {
     item.status = 'wait'; item.tries = 0; item.error = ''; item.sentSize = item.origSize;
   }
@@ -3895,6 +3896,7 @@ async function processUploadItem_(item) {
           }
           item.status = 'done';
           item.error = '';
+          persistUploads_();
           return;
         }
         lastError = (result && result.message) || '上傳失敗';
@@ -3921,6 +3923,7 @@ function removeUploadItem_(item) {
   if (item.tag && typeof updateTransferCertUi_ === 'function') setTimeout(updateTransferCertUi_, 0);
   if (item.status === 'done') trashUploadedFile_(item);
   else if (item.status === 'compressing' || item.status === 'uploading') item.cancelled = true;
+  persistUploads_();
   renderUploadLists_();
 }
 
@@ -4007,10 +4010,41 @@ function waitForUploads_(onProgress) {
     })();
   });
 }
-function resetUploads_() {
+function resetUploads_(keepStore) {
   uploadItems = [];
+  if (!keepStore) { try { localStorage.removeItem(UPLOAD_KEEP_KEY_); } catch (e) {} }
   renderUploadLists_();
 }
+// 新增物件頁：已經傳到雲端硬碟的檔案，記在這台電腦的瀏覽器裡。
+// 中途重新整理、被登出、關掉分頁再打開，已傳好的謄本／照片會自動回到清單，送出時一起帶上，不會變成沒歸屬的檔案。
+var UPLOAD_KEEP_KEY_ = 'ruihe_upload_keep_v1';
+function persistUploads_() {
+  if (EDIT_MODE) return;
+  try {
+    var list = uploadItems.filter(function(it) { return it.status === 'done' && it.url; }).map(function(it) {
+      return { url: it.url, fileId: it.fileId, name: it.file.name, size: it.origSize || 0, type: it.file.type || '', cat: it.cat || '圖片', tag: it.tag || '', keepOriginal: !!it.keepOriginal };
+    });
+    if (!list.length) { localStorage.removeItem(UPLOAD_KEEP_KEY_); return; }
+    localStorage.setItem(UPLOAD_KEEP_KEY_, JSON.stringify({ t: Date.now(), who: lg_()[0], items: list }));
+  } catch (e) {}
+}
+function restoreUploads_() {
+  if (EDIT_MODE) return;
+  try {
+    var raw = localStorage.getItem(UPLOAD_KEEP_KEY_); if (!raw) return;
+    var st = JSON.parse(raw);
+    if (!st || !st.items || !st.items.length || Date.now() - st.t > 48 * 3600 * 1000) { localStorage.removeItem(UPLOAD_KEEP_KEY_); return; }
+    if (st.who && lg_()[0] && st.who !== lg_()[0]) return; // 不是同一位業務，不帶入
+    if (uploadItems.length) return;
+    st.items.forEach(function(x) {
+      uploadItems.push({ id: ++uploadSeq, file: { name: x.name, size: x.size, type: x.type }, cat: x.cat, keepOriginal: true, forcedOriginal: true, tag: x.tag, gen: 0,
+        status: 'done', tries: 0, origSize: x.size, sentSize: x.size, error: '', url: x.url, fileId: x.fileId, cancelled: false, restored: true });
+    });
+    renderUploadLists_();
+  } catch (e) {}
+}
+setTimeout(restoreUploads_, 0);
+setTimeout(restoreUploads_, 1500); // 登入資料晚一點才讀到時再試一次
 // 還有照片在上傳時關閉或重新整理頁面，會先提醒
 window.addEventListener('beforeunload', function(e) {
   if (pendingUploadCount_() > 0) { e.preventDefault(); e.returnValue = ''; }
@@ -5155,7 +5189,7 @@ function editLogout_(reason) {
   editRole_ = '業務';
   editNeeds_ = null; editNeedsError_ = '';
   editAuth_ = null; editCase_ = null; editCases_ = [];
-  resetUploads_();
+  resetUploads_(true);
   editShow_('login');
   if (EDIT_MODE) ruiheGoHome_(typeof reason === 'string' ? reason : '');
 }
