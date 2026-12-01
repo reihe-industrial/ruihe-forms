@@ -896,7 +896,7 @@ function showToast(message, type, noScroll) {
   toast.style.display = 'block';
   if (!noScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
   clearTimeout(toastTimer_);
-  toastTimer_ = setTimeout(function() { toast.style.display = 'none'; }, 5000);
+  toastTimer_ = setTimeout(function() { toast.style.display = 'none'; }, type === 'error' ? 12000 : 5000);
 }
 
 // ------------------------------------------------------------
@@ -4957,9 +4957,12 @@ var HOUSE_TYPE_OLD_TO_NEW = { '透天厝': '透天', '公寓': '無電梯公寓'
   var READS = ['summaryGetListings', 'clientSummaryGet', 'masterTableGet', 'adminListPeople', 'regListRequests', 'editListCases', 'clientEditList',
     'editLoadCase', 'clientEditLoad', 'clientReminders', 'contractReminders', 'googleStatus', 'getEditLoginOptions', 'getListingFormOptions',
     'getListingFormPersons', 'myVisibleNames', 'adminLoginLog', 'clientTracksView', 'submissionStatus', 'getLandRegistryFormOptions'];
-  function once(url, opts) {
+  // 115/12/01：打開案件、案件清單後端偶爾要 20～40 秒；原本 20 秒就放棄再送一次（伺服器還在跑第一次，等於疊加兩倍負擔），
+  // 結果等 40 秒才跳一個 5 秒的錯誤訊息，看起來像「沒反應」。這兩個改成最多等 60 秒、逾時不重送。
+  var LONG_WAIT = { editLoadCase: 60000, editListCases: 60000 };
+  function once(url, opts, ms) {
     if (!window.AbortController) return orig(url, opts);
-    var ctrl = new AbortController(), timer = setTimeout(function() { ctrl.abort(); }, 20000);
+    var ctrl = new AbortController(), timer = setTimeout(function() { ctrl.abort(); }, ms || 20000);
     var o = {}; for (var k in opts) o[k] = opts[k]; o.signal = ctrl.signal;
     return orig(url, o).then(function(r) { clearTimeout(timer); return r; }, function(e) { clearTimeout(timer); throw e; });
   }
@@ -4968,9 +4971,14 @@ var HOUSE_TYPE_OLD_TO_NEW = { '透天厝': '透天', '公寓': '無電梯公寓'
     try { if (opts && opts.method === 'POST' && typeof opts.body === 'string' && /script\.google\.com/.test(String(url))) fn = (JSON.parse(opts.body) || {}).fn || ''; } catch (e) {}
     var isTokenVerify = fn === 'summaryVerifyLogin' && /"S_[A-Z0-9]+"/.test(opts.body);   // 換頁時用登入憑證驗證＝只讀
     if (READS.indexOf(fn) === -1 && !isTokenVerify) return orig(url, opts);
-    return once(url, opts).catch(function() {
-      return new Promise(function(res) { setTimeout(res, 600); }).then(function() { return once(url, opts); });
-    }).catch(function() { throw new Error('連線比較慢，請按「重新整理」或重新打開這一頁再試一次。'); });
+    var ms = LONG_WAIT[fn] || 20000, timedOut = false;
+    return once(url, opts, ms).catch(function(e) {
+      if (LONG_WAIT[fn] && e && e.name === 'AbortError') { timedOut = true; throw e; } // 等滿了就不重送
+      return new Promise(function(res) { setTimeout(res, 600); }).then(function() { return once(url, opts, ms); });
+    }).catch(function() {
+      if (timedOut) throw new Error('讀取超過 60 秒，系統這時候比較忙。請過一兩分鐘再按一次「修改」。');
+      throw new Error('連線比較慢，請按「重新整理」或重新打開這一頁再試一次。');
+    });
   };
 })();
 // ---------- 共用登入（同一個瀏覽器分頁裡，登入一次就能用修改物件／客需、物件簡表、客需簡表） ----------
@@ -5502,6 +5510,7 @@ function editApplyCurrentValue_(label, value) {
 function editOpenCase_(key, btn, onFail) {
   if (!editAuth_) return;
   if (btn) { btn.disabled = true; btn.textContent = '載入中…'; }
+  var slowTimer_ = btn ? setTimeout(function() { btn.textContent = '還在讀取，請稍等…'; }, 6000) : 0;
   Promise.all([runServer('editLoadCase', editAuth_.name, editAuth_.code, key), initReady_])
     .then(function(all) {
       var data = all[0];
@@ -5579,8 +5588,12 @@ function editOpenCase_(key, btn, onFail) {
       editShow_('form');
       editDirty_ = false;
     })
-    .catch(function(err) { showToast(err.message, 'error'); if (onFail) onFail(err); })
-    .then(function() { if (btn) { btn.disabled = false; btn.textContent = '修改'; } });
+    .catch(function(err) {
+      var m = String((err && err.message) || '');
+      if (/Unexpected token|JSON|Failed to fetch|NetworkError|Load failed/i.test(m)) m = '伺服器剛剛沒有回應（可能正在忙），請再按一次「修改」。';
+      showToast(m || '打不開這個案件，請再按一次「修改」。', 'error'); if (onFail) onFail(err);
+    })
+    .then(function() { if (slowTimer_) clearTimeout(slowTimer_); if (btn) { btn.disabled = false; btn.textContent = '修改'; } });
 }
 
 // ============================================================
