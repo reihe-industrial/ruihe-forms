@@ -1433,6 +1433,7 @@ var FIELD_CONFIG = {
     { label: '單價', type: 'price', required: true, hint: '填數字並選單位。範例：8 萬/坪、30 元/坪/月、10 萬/月\n填總價或單價其中一個，另一個會用土地坪數換算帶入，可以再修改' },
     { label: '總價', type: 'price', required: true, hint: '填數字並選單位，盡量取整數。範例：2380 萬\n填總價或單價其中一個，另一個會用土地坪數換算帶入，可以再修改\n車位若選「單獨計算」，這裡填不含車位的價格' },
     { label: '底價(萬)', type: 'number', hint: '填數字，單位是萬；沒有底價就空白' },
+    { label: '服務費(%)', type: 'text', hint: '依據契約填寫，無需填寫百分比符號(%)' },
     { label: '使用狀態', type: 'select-other', required: true, options: ['空置','自用','出租'] },
     { label: '使用狀態補充說明(廠房)', type: 'textarea', hint: '如果上面選擇出租或其他狀況，請補充說明，如：出租中 租金10萬/月 租期115年10月12日到期' },
     { label: '都市或非都市計畫', type: 'select', required: true, options: ['都市計畫','非都市計畫'], controlsGroup: 'urbanPlan', showWhen: '都市計畫', isPlanTypeSelect: true, hint: '※國土測繪雲\nhttps://maps.nlsc.gov.tw/T09/mapshow.action\n※土地使用分區查詢\nhttps://pip.moi.gov.tw/Publicize/Info/Z2060' },
@@ -1508,6 +1509,7 @@ var FIELD_CONFIG = {
     { label: '單價', type: 'price', required: true, hint: '填數字並選單位。範例：8 萬/坪、30 元/坪/月、10 萬/月\n填總價或單價其中一個，另一個會用土地坪數換算帶入，可以再修改' },
     { label: '總價', type: 'price', required: true, hint: '填數字並選單位，盡量取整數。範例：2380 萬\n填總價或單價其中一個，另一個會用土地坪數換算帶入，可以再修改' },
     { label: '底價(萬)', type: 'number', hint: '填數字，單位是萬；沒有底價就空白' },
+    { label: '服務費(%)', type: 'text', hint: '依據契約填寫，無需填寫百分比符號(%)' },
     { label: '使用狀態', type: 'select-other', required: true, options: ['空置','自用','出租'] },
     { label: '使用狀態補充說明(土地)', type: 'textarea', hint: '如果上面選擇出租或其他狀況，請補充說明，如：出租中 租金10萬/月 租期115年10月12日到期' },
     { label: '都市或非都市計畫', type: 'select', required: true, options: ['都市計畫','非都市計畫'], controlsGroup: 'urbanPlan', showWhen: '都市計畫', isPlanTypeSelect: true, hint: '※國土測繪雲\nhttps://maps.nlsc.gov.tw/T09/mapshow.action\n※土地使用分區查詢\nhttps://pip.moi.gov.tw/Publicize/Info/Z2060' },
@@ -1554,6 +1556,7 @@ var FIELD_CONFIG = {
     { label: '單價', type: 'price', required: true, hint: '填數字並選單位。範例：8 萬/坪、30 元/坪/月、10 萬/月\n填總價或單價其中一個，另一個會用建物坪數（主建物＋附屬建物＋共同使用面積）換算帶入，可以再修改\n車位若選「單獨計算」，這裡填不含車位的價格' },
     { label: '總價', type: 'price', required: true, hint: '填數字並選單位，盡量取整數。範例：2380 萬\n填總價或單價其中一個，另一個會用建物坪數（主建物＋附屬建物＋共同使用面積）換算帶入，可以再修改' },
     { label: '底價(萬)', type: 'number', hint: '填數字，單位是萬；沒有底價就空白' },
+    { label: '服務費(%)', type: 'text', hint: '依據契約填寫，無需填寫百分比符號(%)' },
     { label: '使用狀態', type: 'select-other', required: true, options: ['空置','自用','出租','興建中'] },
     { label: '使用狀態補充說明(房屋)', type: 'textarea', hint: '如果上面選擇出租或其他狀況，請補充說明，如：出租中 租金10萬/月 租期115年10月12日到期' },
     { label: '都市或非都市計畫', type: 'select', required: true, options: ['都市計畫','非都市計畫'], controlsGroup: 'urbanPlan', showWhen: '都市計畫', isPlanTypeSelect: true, hint: '※國土測繪雲\nhttps://maps.nlsc.gov.tw/T09/mapshow.action\n※土地使用分區查詢\nhttps://pip.moi.gov.tw/Publicize/Info/Z2060' },
@@ -1577,8 +1580,8 @@ var FIELD_CONFIG = {
     { label: '附屬建物面積(m²)', type: 'number', required: true, hint: '從權狀本填寫，無需填單位。如無附屬建物請填0，範例：500', showPing: true },
     { label: '加蓋面積(m²)', type: 'number', hint: '無需填單位。範例：20', showPing: true },
     { label: '共同使用面積(m²)', type: 'number', hint: '從權狀本填寫，無需填單位。如無共同使用面積請填0，範例：35.2', showPing: true },
-    { label: '建蔽率', type: 'text', hint: '無需填寫百分比符號(%)' }, // 115/10/27：房屋的建蔽率不用必填
-    { label: '容積率', type: 'text', hint: '無需填寫百分比符號(%)' }, // 115/10/27：房屋的容積率不用必填
+    { label: '建蔽率', type: 'text', required: true, hint: '無需填寫百分比符號(%)' }, // 115/12/01：房屋的建蔽率改必填
+    { label: '容積率', type: 'text', required: true, hint: '無需填寫百分比符號(%)' }, // 115/12/01：房屋的容積率改必填
     { label: '建物類別', type: 'checkbox-other', required: true, options: ['無電梯公寓','華廈(10樓含以下)','大樓(11樓以上)','透天','別墅','一般套房','商務套房','學生套房','樓中樓','農舍'] },
     { label: '基地深度', type: 'text', hint: '無需填單位。範例：150' },
     { label: '基地面寬', type: 'text', hint: '無需填單位。範例：60' },
