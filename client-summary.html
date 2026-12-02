@@ -649,6 +649,8 @@ function buildItems() {
     };
     return it;
   });
+  // 要出售／要出租廠房、詢問特定物件、其他：只在修改客需那邊看，不列進客需總表
+  items = items.filter(function(it) { return !(isOwnerD(it) || it.demand === '詢問特定物件' || it.demand === '其他'); });
   buildFilterOptions();
 }
 function demandLines(it) {
@@ -692,7 +694,7 @@ function renderChips(boxId, values, current, key) {
 }
 function buildFilterOptions() {
   renderChips('typeChips', [['', '全部']].concat(TYPE_ORDER.map(function(t) { return [t, t]; })), filters.type, 'type');
-  renderChips('rsChips', [['', '全部'], ['買', '買'], ['租', '租'], ['出', '要出售/出租'], ['詢', '詢問／其他']], filters.rs, 'rs');
+  renderChips('rsChips', [['', '全部'], ['買', '買'], ['租', '租']], filters.rs, 'rs');
   renderChips('mineChips', [['', '全公司'], ['mine', '只看我的']], filters.mine, 'mine');
   var counts = {};
   items.forEach(function(it) { it.regions.forEach(function(r) { counts[r.county] = (counts[r.county] || 0) + 1; }); });

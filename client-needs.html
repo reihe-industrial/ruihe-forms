@@ -656,6 +656,12 @@
       </select>
     </div>
     <div class="field">
+      <label>紀錄類型</label>
+      <select id="recordTypeSelect">
+        <option value="">請選擇</option><option selected>來電</option><option>業務自填</option>
+      </select>
+    </div>
+    <div class="field">
       <label>處理結果</label>
       <select id="callResultSelect">
         <option value="">請選擇</option><option>已回覆</option><option>待回電</option><option>已約看</option><option>轉成客需追蹤</option><option>已轉委託</option><option>無後續</option>
@@ -1243,6 +1249,7 @@ function collectFormData_() {
     finalNote: document.getElementById('finalNoteInput').value.trim(),
     inquiryItem: demandType === '詢問特定物件' ? document.getElementById('inquiryItemInput').value.trim() : '',
     callResult: document.getElementById('callResultSelect').value,
+    recordType: document.getElementById('recordTypeSelect').value,
   };
   return data;
 }
@@ -1667,7 +1674,7 @@ var FIELD_LABELS_ = ['時間戳記', '負責業務', '填表日期', '資訊來�
   '地形需求', '鄰路寬度需求', '需求土地種類', '需求土地分區(土地)', '土地其他需求',
   '房屋需求坪數', '房屋總價(萬元)', '房屋需求坪數(承租)', '房屋租金(元/月)', '房屋預計租期',
   '需求房型', '樓層需求', '屋齡需求', '車位需求', '房屋其他需求',
-  '目標區域', '進駐時間', '客戶急迫程度', '是否已看過其他物件', '是否有競爭仲介接觸', '其他需求／備註', '詢問的物件', '處理結果'];
+  '目標區域', '進駐時間', '客戶急迫程度', '是否已看過其他物件', '是否有競爭仲介接觸', '其他需求／備註', '詢問的物件', '處理結果', '紀錄類型'];
 var DATA_KEYS_ = ['_ts', 'business', 'fillDate', 'source', 'identity', 'clientName', 'industry',
   'contactPerson', 'contactPhone', 'lineId', 'email', 'propertyTypes', 'demandType',
   'factoryAreaBuy', 'factoryPriceBuy', 'factoryAreaRent', 'factoryRent', 'factoryRentTerm',
@@ -1677,7 +1684,7 @@ var DATA_KEYS_ = ['_ts', 'business', 'fillDate', 'source', 'identity', 'clientNa
   'landShape', 'landRoadWidth', 'landUse', 'landZoning', 'landOther',
   'houseAreaBuy', 'housePriceBuy', 'houseAreaRent', 'houseRent', 'houseRentTerm',
   'houseLayout', 'houseFloor', 'houseAge', 'houseParking', 'houseOther',
-  'region', 'moveInTime', 'urgency', 'seenOthers', 'competitor', 'finalNote', 'inquiryItem', 'callResult'];
+  'region', 'moveInTime', 'urgency', 'seenOthers', 'competitor', 'finalNote', 'inquiryItem', 'callResult', 'recordType'];
 function keyLabel_(k) { var i = DATA_KEYS_.indexOf(k); return i === -1 ? k : FIELD_LABELS_[i]; }
 
 var editAuth_ = null;      // { name, code }
@@ -1891,7 +1898,7 @@ function fillNeedsForm_(d) {
   checkListOrOther_('industryCheckbox', 'industryOtherInput', d.industry);
   [['factoryCrane', 'factoryCrane'], ['factoryDock', 'factoryDock'], ['factorySewage', 'factorySewage'], ['landShape', 'landShape'],
    ['houseParking', 'houseParking'], ['moveInTimeSelect', 'moveInTime'], ['urgencySelect', 'urgency'],
-   ['seenOthersSelect', 'seenOthers'], ['competitorSelect', 'competitor'], ['callResultSelect', 'callResult']].forEach(function(p) { setSelectOrOther_(p[0], null, d[p[1]]); });
+   ['seenOthersSelect', 'seenOthers'], ['competitorSelect', 'competitor'], ['callResultSelect', 'callResult'], ['recordTypeSelect', 'recordType']].forEach(function(p) { setSelectOrOther_(p[0], null, d[p[1]]); });
   RANGE_INPUTS_.forEach(function(r) {
     var p = parseRangeText_(d[r.id], r.kind, false);
     if (!p.ok) return;

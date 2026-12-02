@@ -588,14 +588,17 @@ function cRender() {
   if (!cData) return;
   var cols = cData.columns, ci = function(l) { return cols.indexOf(l); }, ai = ci('負責業務'), ti = ci('物件類型');
   var ag = $('cAgent').value, ty = $('cType').value, kw = $('cKeyword').value.trim().toLowerCase();
-  var list = [];
+  var list = [], di = ci('需求類型'), shown = 0;
   cData.rows.forEach(function(r, k) {
+    // 要出售／要出租廠房、詢問特定物件、其他：只在修改客需那邊看，不列進資料維護
+    if (/^(要出[售租]|詢問|其他)/.test(String(r[di] || '').trim())) return;
+    shown++;
     if (ag && String(r[ai] || '').split(/[、,，\/\s]+/).indexOf(ag) === -1) return;
     if (ty && String(r[ti] || '').indexOf(ty) === -1) return;
     if (kw && r.join(' ').toLowerCase().indexOf(kw) === -1) return;
     list.push({ r: r, k: (cData.keys || [])[k] || String(k) });
   });
-  $('cCount').textContent = '共 ' + list.length + ' 筆' + (list.length !== cData.rows.length ? '（全部 ' + cData.rows.length + ' 筆）' : '');
+  $('cCount').textContent = '共 ' + list.length + ' 筆' + (list.length !== shown ? '（全部 ' + shown + ' 筆）' : '');
   if (!list.length) { $('cResults').innerHTML = '<div class="empty">沒有符合的客需。</div>'; return; }
   // 精簡表格（跟物件總表一樣不用左右捲）：重點欄位＋「需求」摘要；「更多」展開其他欄位
   var keyIdx = C_KEY_.map(ci).filter(function(i) { return i !== -1; });
