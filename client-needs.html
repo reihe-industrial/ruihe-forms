@@ -440,7 +440,7 @@
     <h2>二、物件需求</h2>
 
     <div class="field">
-      <label class="required">物件類型（可複選）</label>
+      <label class="required" id="propTypeLabel">物件類型（可複選）</label>
       <div class="checkbox-group" id="propertyTypeGroup">
         <label><input type="checkbox" class="propertyTypeCheckbox" value="廠房">廠房</label>
         <label><input type="checkbox" class="propertyTypeCheckbox" value="土地">土地</label>
@@ -454,11 +454,20 @@
         <label><input type="radio" name="demandTypeR" value="購買"> 購買</label>
         <label><input type="radio" name="demandTypeR" value="承租"> 承租</label>
         <label><input type="radio" name="demandTypeR" value="皆可"> 皆可</label>
+        <label><input type="radio" name="demandTypeR" value="要出售廠房"> 要出售廠房</label>
+        <label><input type="radio" name="demandTypeR" value="要出租廠房"> 要出租廠房</label>
+        <label><input type="radio" name="demandTypeR" value="詢問特定物件"> 詢問特定物件</label>
+        <label><input type="radio" name="demandTypeR" value="其他"> 其他</label>
       </div>
       <select id="demandTypeSelect" hidden>
         <option value="">請選擇</option>
-        <option>購買</option><option>承租</option><option>皆可</option>
+        <option>購買</option><option>承租</option><option>皆可</option><option>要出售廠房</option><option>要出租廠房</option><option>詢問特定物件</option><option>其他</option>
       </select>
+    </div>
+
+    <div class="field" id="inquiryBlock" style="display:none;">
+      <label class="required">詢問的物件</label>
+      <input type="text" id="inquiryItemInput" placeholder="契約編號或案名">
     </div>
 
     <div class="field" id="landKindBlock" style="display:none;">
@@ -611,7 +620,7 @@
   <div class="card">
     <h2>三、目標區域</h2>
     <div class="field" id="regionField">
-      <label class="required">目標區域</label>
+      <label class="required" id="regionLabel">目標區域</label>
       <div class="hint">先選縣市，再勾選想要的鄉鎮市區（可複選）；不勾鄉鎮市區代表整個縣市都可以。要選別的縣市請按「新增一筆區域」</div>
       <div id="regionEntries"></div>
       <button type="button" class="add-row-btn" id="addRegionBtn">＋ 新增一筆區域</button>
@@ -647,7 +656,13 @@
       </select>
     </div>
     <div class="field">
-      <label>其他需求／備註</label>
+      <label>處理結果</label>
+      <select id="callResultSelect">
+        <option value="">請選擇</option><option>已回覆</option><option>待回電</option><option>已約看</option><option>轉成客需追蹤</option><option>已轉委託</option><option>無後續</option>
+      </select>
+    </div>
+    <div class="field">
+      <label id="finalNoteLabel">其他需求／備註</label>
       <textarea id="finalNoteInput"></textarea>
     </div>
   </div>
@@ -949,8 +964,25 @@ document.querySelectorAll('.propertyTypeCheckbox').forEach(function(cb) {
 
 function updateDemandTypeFields() {
   var val = document.getElementById('demandTypeSelect').value;
-  var showBuy = (val === '購買' || val === '皆可');
-  var showRent = (val === '承租' || val === '皆可');
+  var ownSell = (val === '要出售廠房'), ownRent = (val === '要出租廠房'), isOwner = ownSell || ownRent;
+  var isInquiry = (val === '詢問特定物件'), isOther = (val === '其他'), noProp = isInquiry || isOther; // 來電只是詢問／其他：物件類型、目標區域不必填 // 客戶是要賣／租自己的廠房：買、租兩組欄位都顯示、都不必填
+  var showBuy = (val === '購買' || val === '皆可' || ownSell);
+  var showRent = (val === '承租' || val === '皆可' || ownRent);
+  var indLab = document.querySelector('#industryBlock > label'); // 產業類別：要出售/出租廠房時不必選
+  if (indLab) indLab.classList.toggle('required', !isOwner && !noProp);
+  document.getElementById('inquiryBlock').style.display = isInquiry ? 'block' : 'none';
+  document.getElementById('propTypeLabel').classList.toggle('required', !noProp);
+  document.getElementById('regionLabel').classList.toggle('required', !noProp);
+  document.getElementById('finalNoteLabel').classList.toggle('required', isOther);
+  // 要出售/出租廠房：坪數、價格欄位標題改成「委託條件」；其他類型還原
+  var OWN_LABELS = [['需求坪數(承租)', '委託坪數(出租)'], ['需求面積(承租)(坪)', '委託面積(出租)(坪)'], ['需求坪數', '委託坪數(出售)'], ['需求面積(坪)', '委託面積(出售)(坪)'], ['總價(萬元)', '委託總價(萬元)'], ['租金(', '委託租金(']];
+  document.querySelectorAll('.buy-field > label, .rent-field > label').forEach(function(lb) {
+    if (lb.getAttribute('data-orig') === null) { lb.setAttribute('data-orig', lb.textContent); lb.setAttribute('data-req', lb.classList.contains('required') ? '1' : ''); }
+    var t = lb.getAttribute('data-orig');
+    if (isOwner) { OWN_LABELS.some(function(p) { if (t.indexOf(p[0]) !== -1) { t = t.replace(p[0], p[1]); return true; } return false; }); }
+    lb.textContent = t;
+    lb.classList.toggle('required', !isOwner && lb.getAttribute('data-req') === '1');
+  });
   document.querySelectorAll('.buy-field').forEach(function(el) { el.style.display = showBuy ? 'block' : 'none'; });
   document.querySelectorAll('.rent-field').forEach(function(el) { el.style.display = showRent ? 'block' : 'none'; });
 }
@@ -1209,6 +1241,8 @@ function collectFormData_() {
     seenOthers: document.getElementById('seenOthersSelect').value,
     competitor: document.getElementById('competitorSelect').value,
     finalNote: document.getElementById('finalNoteInput').value.trim(),
+    inquiryItem: demandType === '詢問特定物件' ? document.getElementById('inquiryItemInput').value.trim() : '',
+    callResult: document.getElementById('callResultSelect').value,
   };
   return data;
 }
@@ -1219,16 +1253,19 @@ function clientCheck_() {
   var clientName = document.getElementById('clientNameInput').value.trim();
   var propertyTypes = Array.prototype.slice.call(document.querySelectorAll('.propertyTypeCheckbox:checked')).map(function(cb) { return cb.value; });
   var demandType = document.getElementById('demandTypeSelect').value;
+  var noProp = (demandType === '詢問特定物件' || demandType === '其他');
 
   var missing = [];
   if (!business) missing.push('負責業務（至少勾選一位）');
   if (!document.getElementById('fillDate').value) missing.push('填表日期');
-  if (propertyTypes.length === 0) missing.push('物件類型（至少勾選一項）');
+  if (propertyTypes.length === 0 && !noProp) missing.push('物件類型（至少勾選一項）');
   if (!demandType) missing.push('需求類型');
+  if (demandType === '詢問特定物件' && !document.getElementById('inquiryItemInput').value.trim()) missing.push('詢問的物件');
+  if (demandType === '其他' && !document.getElementById('finalNoteInput').value.trim()) missing.push('其他需求／備註');
   var hasRegion = Array.prototype.some.call(document.querySelectorAll('.region-entry .countySelect'), function(sel) { return !!sel.value; });
-  if (!hasRegion) missing.push('目標區域（至少選一個縣市）');
+  if (!hasRegion && !noProp) missing.push('目標區域（至少選一個縣市）');
   // 依物件類型、需求類型的條件必填：廠房要產業類別和廠房面積；土地要土地面積；房屋要房屋面積（購買、承租各自的那一欄）
-  var dtText = String(demandType || ''), wantBuy = /購|買/.test(dtText), wantRent = /租/.test(dtText);
+  var dtText = String(demandType || ''), isOwner = /^要出[售租]/.test(dtText), wantBuy = !isOwner && /購|買/.test(dtText), wantRent = !isOwner && /租/.test(dtText);
   var filled = function(id) { return !!(document.getElementById(id + 'Min').value.trim() || document.getElementById(id + 'Max').value.trim()); };
   var needArea = function(type, buyId, rentId, buyLabel, rentLabel) {
     if (propertyTypes.indexOf(type) === -1) return;
@@ -1238,9 +1275,9 @@ function clientCheck_() {
   // 資訊來源（選「其他」要寫內容）；選了土地要勾需求土地種類（115/10/19）
   var srcSel = document.getElementById('sourceSelect');
   if (!srcSel.value || (srcSel.value === '其他' && !document.getElementById('sourceOtherInput').value.trim())) missing.push('資訊來源');
-  if (propertyTypes.indexOf('土地') !== -1 && !document.querySelectorAll('.landKindCheckbox:checked').length &&
+  if (!noProp && propertyTypes.indexOf('土地') !== -1 && !document.querySelectorAll('.landKindCheckbox:checked').length &&
       !(document.getElementById('landKindOtherInput') && document.getElementById('landKindOtherInput').value.trim())) missing.push('需求土地種類（可複選）');
-  if (propertyTypes.indexOf('廠房') !== -1) {
+  if (propertyTypes.indexOf('廠房') !== -1 && !isOwner && !noProp) {
     var hasIndustry = document.querySelectorAll('#industryCheckGroup input:checked').length > 0 || !!document.getElementById('industryOtherInput').value.trim();
     if (!hasIndustry) missing.push('產業類別');
   }
@@ -1630,7 +1667,7 @@ var FIELD_LABELS_ = ['時間戳記', '負責業務', '填表日期', '資訊來�
   '地形需求', '鄰路寬度需求', '需求土地種類', '需求土地分區(土地)', '土地其他需求',
   '房屋需求坪數', '房屋總價(萬元)', '房屋需求坪數(承租)', '房屋租金(元/月)', '房屋預計租期',
   '需求房型', '樓層需求', '屋齡需求', '車位需求', '房屋其他需求',
-  '目標區域', '進駐時間', '客戶急迫程度', '是否已看過其他物件', '是否有競爭仲介接觸', '其他需求／備註'];
+  '目標區域', '進駐時間', '客戶急迫程度', '是否已看過其他物件', '是否有競爭仲介接觸', '其他需求／備註', '詢問的物件', '處理結果'];
 var DATA_KEYS_ = ['_ts', 'business', 'fillDate', 'source', 'identity', 'clientName', 'industry',
   'contactPerson', 'contactPhone', 'lineId', 'email', 'propertyTypes', 'demandType',
   'factoryAreaBuy', 'factoryPriceBuy', 'factoryAreaRent', 'factoryRent', 'factoryRentTerm',
@@ -1640,7 +1677,7 @@ var DATA_KEYS_ = ['_ts', 'business', 'fillDate', 'source', 'identity', 'clientNa
   'landShape', 'landRoadWidth', 'landUse', 'landZoning', 'landOther',
   'houseAreaBuy', 'housePriceBuy', 'houseAreaRent', 'houseRent', 'houseRentTerm',
   'houseLayout', 'houseFloor', 'houseAge', 'houseParking', 'houseOther',
-  'region', 'moveInTime', 'urgency', 'seenOthers', 'competitor', 'finalNote'];
+  'region', 'moveInTime', 'urgency', 'seenOthers', 'competitor', 'finalNote', 'inquiryItem', 'callResult'];
 function keyLabel_(k) { var i = DATA_KEYS_.indexOf(k); return i === -1 ? k : FIELD_LABELS_[i]; }
 
 var editAuth_ = null;      // { name, code }
@@ -1845,7 +1882,7 @@ function fillNeedsForm_(d) {
    ['factoryHeight', 'factoryHeight'], ['factoryPower', 'factoryPower'], ['factoryWater', 'factoryWater'], ['factoryCraneTon', 'factoryCraneTon'],
    ['factoryOther', 'factoryOther'], ['landRentTerm', 'landRentTerm'], ['landRoadWidth', 'landRoadWidth'], ['landZoning', 'landZoning'],
    ['landOther', 'landOther'], ['houseRentTerm', 'houseRentTerm'], ['houseFloor', 'houseFloor'], ['houseAge', 'houseAge'],
-   ['houseOther', 'houseOther'], ['finalNoteInput', 'finalNote']].forEach(function(p) {
+   ['houseOther', 'houseOther'], ['finalNoteInput', 'finalNote'], ['inquiryItemInput', 'inquiryItem']].forEach(function(p) {
     document.getElementById(p[0]).value = d[p[1]] || '';
   });
   checkListOrOther_('propertyTypeCheckbox', null, d.propertyTypes);
@@ -1854,7 +1891,7 @@ function fillNeedsForm_(d) {
   checkListOrOther_('industryCheckbox', 'industryOtherInput', d.industry);
   [['factoryCrane', 'factoryCrane'], ['factoryDock', 'factoryDock'], ['factorySewage', 'factorySewage'], ['landShape', 'landShape'],
    ['houseParking', 'houseParking'], ['moveInTimeSelect', 'moveInTime'], ['urgencySelect', 'urgency'],
-   ['seenOthersSelect', 'seenOthers'], ['competitorSelect', 'competitor']].forEach(function(p) { setSelectOrOther_(p[0], null, d[p[1]]); });
+   ['seenOthersSelect', 'seenOthers'], ['competitorSelect', 'competitor'], ['callResultSelect', 'callResult']].forEach(function(p) { setSelectOrOther_(p[0], null, d[p[1]]); });
   RANGE_INPUTS_.forEach(function(r) {
     var p = parseRangeText_(d[r.id], r.kind, false);
     if (!p.ok) return;

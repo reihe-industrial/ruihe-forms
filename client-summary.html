@@ -627,6 +627,10 @@ function splitRegions(text) {
     return m ? { county: m[1], town: m[2] } : { county: t, town: '' };
   });
 }
+// 客戶是要賣／租自己的廠房（不算買方、租方）；舊的「要出售/出租廠房」兩組都算
+function ownSell(it) { return /^要出售/.test(it.demand); }
+function ownRent(it) { return /^要出租|^要出售\/出租/.test(it.demand); }
+function isOwnerD(it) { return ownSell(it) || ownRent(it); }
 function wantsBuy(it) { return it.demand === '購買' || it.demand === '皆可' || !it.demand; }
 function wantsRent(it) { return it.demand === '承租' || it.demand === '皆可' || !it.demand; }
 
@@ -648,20 +652,21 @@ function buildItems() {
   buildFilterOptions();
 }
 function demandLines(it) {
+  if (it.demand === '詢問特定物件') return ['詢問：' + (cell(it.row, '詢問的物件') || '（未填）')];
   var lines = [];
   TYPE_ORDER.concat(it.types.filter(function(t) { return TYPE_ORDER.indexOf(t) === -1; })).forEach(function(t) {
     if (it.types.indexOf(t) === -1) return;
     var c = NEED_COLS[t];
     if (!c) { lines.push(t); return; }
     var parts = [];
-    var r = it.row;
-    if (wantsBuy(it)) {
+    var r = it.row, own = isOwnerD(it);
+    if (wantsBuy(it) || ownSell(it)) {
       var a = cell(r, c.buyArea), p = cell(r, c.price);
-      if (a || p) parts.push([a && ('買 ' + rangeWithUnit_(a, '坪')), p && ('總價 ' + rangeWithUnit_(p, '萬'))].filter(Boolean).join('、'));
+      if (a || p) parts.push([a && ((own ? '出售 ' : '買 ') + rangeWithUnit_(a, '坪')), p && ('總價 ' + rangeWithUnit_(p, '萬'))].filter(Boolean).join('、'));
     }
-    if (wantsRent(it)) {
+    if (wantsRent(it) || ownRent(it)) {
       var ra = cell(r, c.rentArea), rp = cell(r, c.rent);
-      if (ra || rp) parts.push([ra && ('租 ' + rangeWithUnit_(ra, '坪')), rp && ('租金 ' + rangeWithUnit_(rp, c.rentUnit))].filter(Boolean).join('、'));
+      if (ra || rp) parts.push([ra && ((own ? '出租 ' : '租 ') + rangeWithUnit_(ra, '坪')), rp && ('租金 ' + rangeWithUnit_(rp, c.rentUnit))].filter(Boolean).join('、'));
     }
     if (c.landArea && cell(r, c.landArea)) parts.push('土地 ' + rangeWithUnit_(cell(r, c.landArea), '坪'));
     lines.push(t + '：' + (parts.length ? parts.join('；') : '坪數、預算未填'));
@@ -687,7 +692,7 @@ function renderChips(boxId, values, current, key) {
 }
 function buildFilterOptions() {
   renderChips('typeChips', [['', '全部']].concat(TYPE_ORDER.map(function(t) { return [t, t]; })), filters.type, 'type');
-  renderChips('rsChips', [['', '全部'], ['買', '買'], ['租', '租']], filters.rs, 'rs');
+  renderChips('rsChips', [['', '全部'], ['買', '買'], ['租', '租'], ['出', '要出售/出租'], ['詢', '詢問／其他']], filters.rs, 'rs');
   renderChips('mineChips', [['', '全公司'], ['mine', '只看我的']], filters.mine, 'mine');
   var counts = {};
   items.forEach(function(it) { it.regions.forEach(function(r) { counts[r.county] = (counts[r.county] || 0) + 1; }); });
@@ -718,7 +723,7 @@ function matchNeed(it, field, v) {
   types.forEach(function(t) {
     var c = NEED_COLS[t];
     if (!c || it.types.indexOf(t) === -1) return;
-    var buy = filters.rs !== '租' && wantsBuy(it), rent = filters.rs !== '買' && wantsRent(it);
+    var buy = ownSell(it) || (filters.rs !== '租' && wantsBuy(it)), rent = ownRent(it) || (filters.rs !== '買' && wantsRent(it));
     var cols = [];
     if (field === 'area') {
       if (buy) cols.push(c.buyArea);
@@ -738,6 +743,8 @@ function filtered() {
   var area = num(filters.area), price = num(filters.price), rent = num(filters.rent);
   return items.filter(function(it) {
     if (filters.type && it.types.indexOf(filters.type) === -1) return false;
+    if (filters.rs === '出' && !isOwnerD(it)) return false;
+    if (filters.rs === '詢' && it.demand !== '詢問特定物件' && it.demand !== '其他') return false;
     if (filters.rs === '買' && !wantsBuy(it)) return false;
     if (filters.rs === '租' && !wantsRent(it)) return false;
     if (filters.mine && auth && it.agents.indexOf(auth.name) === -1) return false;
