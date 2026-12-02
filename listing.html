@@ -993,6 +993,8 @@ var PRICE_UNITS = {
   '總價': { '買賣': ['萬', '億', '元'], '租賃': ['萬/月', '元/月'] },
   '車位總價': { '買賣': ['萬', '元'], '租賃': ['元/月', '萬/月'] },
   '服務費': { '買賣': ['%'], '租賃': ['個月'] },
+  '押金': { '買賣': ['個月'], '租賃': ['個月'] },
+  '租期': { '買賣': ['個月', '年'], '租賃': ['個月', '年'] },
 };
 function currentCommittalType_() {
   var el = document.querySelector('[data-label="委託種類"]');
@@ -1435,6 +1437,8 @@ var FIELD_CONFIG = {
     { label: '總價', type: 'price', required: true, hint: '填數字並選單位，盡量取整數。範例：2380 萬\n填總價或單價其中一個，另一個會用土地坪數換算帶入，可以再修改\n車位若選「單獨計算」，這裡填不含車位的價格' },
     { label: '底價(萬)', type: 'number', hint: '填數字，單位是萬；沒有底價就空白' },
     { label: '服務費', type: 'price', hint: '依據契約填寫。買賣填百分比（例如 4），租賃填月數（例如 1）' },
+    { label: '押金', type: 'price', group: 'rentOnly', hint: '填月數，例如 2' },
+    { label: '租期', type: 'price', group: 'rentOnly', hint: '填最短租期或約定租期，選單位' },
     { label: '使用狀態', type: 'select-other', required: true, options: ['空置','自用','出租'] },
     { label: '使用狀態補充說明(廠房)', type: 'textarea', hint: '如果上面選擇出租或其他狀況，請補充說明，如：出租中 租金10萬/月 租期115年10月12日到期' },
     { label: '都市或非都市計畫', type: 'select', required: true, options: ['都市計畫','非都市計畫'], controlsGroup: 'urbanPlan', showWhen: '都市計畫', isPlanTypeSelect: true, hint: '※國土測繪雲\nhttps://maps.nlsc.gov.tw/T09/mapshow.action\n※土地使用分區查詢\nhttps://pip.moi.gov.tw/Publicize/Info/Z2060' },
@@ -1511,6 +1515,8 @@ var FIELD_CONFIG = {
     { label: '總價', type: 'price', required: true, hint: '填數字並選單位，盡量取整數。範例：2380 萬\n填總價或單價其中一個，另一個會用土地坪數換算帶入，可以再修改' },
     { label: '底價(萬)', type: 'number', hint: '填數字，單位是萬；沒有底價就空白' },
     { label: '服務費', type: 'price', hint: '依據契約填寫。買賣填百分比（例如 4），租賃填月數（例如 1）' },
+    { label: '押金', type: 'price', group: 'rentOnly', hint: '填月數，例如 2' },
+    { label: '租期', type: 'price', group: 'rentOnly', hint: '填最短租期或約定租期，選單位' },
     { label: '使用狀態', type: 'select-other', required: true, options: ['空置','自用','出租'] },
     { label: '使用狀態補充說明(土地)', type: 'textarea', hint: '如果上面選擇出租或其他狀況，請補充說明，如：出租中 租金10萬/月 租期115年10月12日到期' },
     { label: '都市或非都市計畫', type: 'select', required: true, options: ['都市計畫','非都市計畫'], controlsGroup: 'urbanPlan', showWhen: '都市計畫', isPlanTypeSelect: true, hint: '※國土測繪雲\nhttps://maps.nlsc.gov.tw/T09/mapshow.action\n※土地使用分區查詢\nhttps://pip.moi.gov.tw/Publicize/Info/Z2060' },
@@ -1558,6 +1564,8 @@ var FIELD_CONFIG = {
     { label: '總價', type: 'price', required: true, hint: '填數字並選單位，盡量取整數。範例：2380 萬\n填總價或單價其中一個，另一個會用建物坪數（主建物＋附屬建物＋共同使用面積）換算帶入，可以再修改' },
     { label: '底價(萬)', type: 'number', hint: '填數字，單位是萬；沒有底價就空白' },
     { label: '服務費', type: 'price', hint: '依據契約填寫。買賣填百分比（例如 4），租賃填月數（例如 1）' },
+    { label: '押金', type: 'price', group: 'rentOnly', hint: '填月數，例如 2' },
+    { label: '租期', type: 'price', group: 'rentOnly', hint: '填最短租期或約定租期，選單位' },
     { label: '使用狀態', type: 'select-other', required: true, options: ['空置','自用','出租','興建中'] },
     { label: '使用狀態補充說明(房屋)', type: 'textarea', hint: '如果上面選擇出租或其他狀況，請補充說明，如：出租中 租金10萬/月 租期115年10月12日到期' },
     { label: '都市或非都市計畫', type: 'select', required: true, options: ['都市計畫','非都市計畫'], controlsGroup: 'urbanPlan', showWhen: '都市計畫', isPlanTypeSelect: true, hint: '※國土測繪雲\nhttps://maps.nlsc.gov.tw/T09/mapshow.action\n※土地使用分區查詢\nhttps://pip.moi.gov.tw/Publicize/Info/Z2060' },
@@ -4142,6 +4150,8 @@ function collectFormValues_(implausibleDateLabels_) {
     if (!hasPark_) fieldValues['車位價格'] = '';
     if (!hasPark_ || fieldValues['車位價格'] !== '單獨計算') fieldValues['車位總價'] = '';
   }
+  (FIELD_CONFIG[currentType] || []).forEach(function(f) { if (f.group === 'rentOnly' && !isRent_()) fieldValues[f.label] = ''; }); // 押金、租期：只有租賃才存
+  if (isRent_() && (currentType === '土地' || currentType === '房屋')) { fieldValues['產權範圍'] = '全部'; fieldValues['持分比例'] = ''; } // 租賃都是整戶出租
   if (currentType === '房屋') {
     // 成屋不存預售屋欄位、預售屋不存成屋才有的欄位（被隱藏的欄位一律存空白）
     (FIELD_CONFIG['房屋'] || []).forEach(function(f) {
@@ -4360,6 +4370,7 @@ function listingCheck_() {
       var wrapEl = document.querySelector('#typeFields [data-group="' + f.group + '"]');
       if (wrapEl && wrapEl.style.display === 'none') return; // 目前被收起來，不強制檢查
     }
+    if (isRent_() && RENT_HIDE_LABELS_.indexOf(f.label) !== -1) return; // 租賃收起來的欄位不檢查
     var val = f.type === 'map-point' ? ((fieldValues['座標(緯度)'] && fieldValues['座標(經度)']) ? '1' : '') : fieldValues[f.label];
     if (!val || !String(val).trim()) missingLabels.push(f.label);
   });
@@ -4665,20 +4676,46 @@ document.getElementById('listingForm').addEventListener('change', function(e) {
 // 換類型、還原草稿／案件之後：換算方向歸零，重新判斷產業園區名稱要不要顯示
 (function() {
   var origRender = renderTypeFields;
-  renderTypeFields = function(typeTab) { priceDriver_ = null; origRender(typeTab); updateLandParkVisibility_(); };
+  renderTypeFields = function(typeTab) { priceDriver_ = null; origRender(typeTab); updateLandParkVisibility_(); applyRentUi_(); };
   var origRestore = restoreDraft_;
-  restoreDraft_ = function(draft) { origRestore(draft); priceDriver_ = null; updateLandParkVisibility_(); updateStatusUi_(); };
+  restoreDraft_ = function(draft) { origRestore(draft); priceDriver_ = null; updateLandParkVisibility_(); updateStatusUi_(); applyRentUi_(); };
 })();
 
 // ============================================================
 // 現況說明書附表（建築能效標示、太陽光電）、成屋／預售屋、轉讓證明書、未保存登記
 // ============================================================
 // 115/11/03：「屋主是否一年內取得」「資訊為實價登錄或屋主提供?」「取得年月」「取得成交價格」只有成屋買賣要填（租賃、預售屋收起來）
+// 115/12/01：租賃跟出售要分開的欄位
+//  - 底價、產權範圍、取得原因：租賃收起來（值照原樣保留；取得原因仍然可以由謄本帶入、存進資料庫；租賃都是整戶出租，產權範圍固定「全部」）
+//  - 押金、租期：只有租賃才顯示
+//  - 說明裡的「持分出售請填持分面積」租賃改成「請填出租的面積」
+function isRent_() { return currentCommittalType_() === '租賃'; }
+var RENT_HIDE_LABELS_ = ['底價(萬)', '產權範圍', '取得原因'];
+function applyRentUi_() {
+  var rent = isRent_();
+  RENT_HIDE_LABELS_.forEach(function(l) {
+    var el = document.querySelector('#typeFields [data-label="' + l + '"]'); if (!el) return;
+    var wrap = el.closest('.field'); if (!wrap) return;
+    if (rent) { wrap.setAttribute('data-rent-hidden', '1'); wrap.style.display = 'none'; }
+    else if (wrap.getAttribute('data-rent-hidden')) { wrap.removeAttribute('data-rent-hidden'); wrap.style.display = ''; }
+  });
+  toggleGroup('rentOnly', rent);
+  if (rent) {
+    var sc = document.querySelector('#typeFields [data-label="產權範圍"]');
+    if (sc && sc.value !== '全部') { sc.value = '全部'; sc.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  (FIELD_CONFIG[currentType] || []).forEach(function(f) {
+    if (!f.hint || f.hint.indexOf('持分出售') === -1) return;
+    var el = document.querySelector('#typeFields [data-label="' + f.label + '"]'); if (!el) return;
+    var wrap = el.closest('.field'); var hint = wrap && wrap.querySelector('.hint'); if (!hint) return;
+    hint.innerHTML = linkify(rent ? f.hint.replace(/持分出售請填[^\n]*/g, '請填出租的面積') : f.hint);
+  });
+}
 function acquireFieldsNeeded_() {
   return currentType === '房屋' && !isPresale_() && currentCommittalType_() !== '租賃';
 }
 document.addEventListener('change', function(e) {
-  if (e.target && e.target.matches && e.target.matches('[data-label="委託種類"]') && currentType === '房屋') updateHouseKind_();
+  if (e.target && e.target.matches && e.target.matches('[data-label="委託種類"]')) { if (currentType === '房屋') updateHouseKind_(); applyRentUi_(); }
 });
 function isPresale_() {
   var el = document.querySelector('#typeFields [data-label="房屋類別"]');
@@ -4793,6 +4830,7 @@ function updateHouseKind_() {
   toggleGroup('existingHouse', !pre);
   toggleGroup('acquire', acquireFieldsNeeded_()); // 115/11/03：租賃、預售屋不用填取得資料
   if (deedCard) deedCard.style.display = pre ? 'none' : '';
+  applyRentUi_(); // 取得原因（成屋群組）剛被重新顯示，租賃要再收起來
   var cd = document.querySelector('#typeFields [data-label="建築完成日"]');
   var cdLabel = cd ? fieldLabelEl_(cd.closest('.field')) : null;
   if (cdLabel) cdLabel.classList.toggle('required', !pre);
@@ -6570,7 +6608,9 @@ function renderDeedPreview_(messages) {
       var pick = document.createElement('div');
       pick.style.cssText = 'margin:8px 0 4px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px;font-size:12.5px;';
       var ph = document.createElement('div'); ph.style.fontWeight = '600';
-      ph.textContent = currentType === '房屋'
+      ph.textContent = isRent_()
+        ? '有好幾位所有權人，請勾選這次的出租方：'
+        : currentType === '房屋'
         ? '有好幾位所有權人，請勾選這次的賣方（用來算這一戶的土地持分面積、判斷是不是整戶出售）：'
         : '有好幾位所有權人。只賣其中幾位的持分時，請勾選賣方；全部所有權人一起賣就不用勾：';
       pick.appendChild(ph);
@@ -7102,7 +7142,7 @@ function applyDeed_() {
   }
 
   // 3.2 產權範圍、持分比例、全筆面積（土地、房屋）：依謄本上的權利範圍和預覽勾選的賣方判斷
-  if ((currentType === '土地' || currentType === '房屋') && deedField_('產權範圍') && (lands.length || blds.length)) {
+  if ((currentType === '土地' || currentType === '房屋') && !isRent_() && deedField_('產權範圍') && (lands.length || blds.length)) { // 租賃都是整戶出租，不判斷持分
     var sel = deedSelectedSellers_();
     var shareDone = false;
     if (currentType === '土地') {
