@@ -407,6 +407,12 @@
       <input type="text" id="sourceOtherInput" class="other-input" placeholder="請輸入資訊來源" style="display:none;">
     </div>
     <div class="field">
+      <label class="required">紀錄類型</label>
+      <select id="recordTypeSelect">
+        <option value="">請選擇</option><option>來電</option><option>業務自填</option>
+      </select>
+    </div>
+    <div class="field">
       <label>客戶身份</label>
       <select id="identitySelect">
         <option value="">請選擇</option>
@@ -653,12 +659,6 @@
       <label>是否有競爭仲介接觸</label>
       <select id="competitorSelect">
         <option value="">請選擇</option><option>有</option><option>無</option>
-      </select>
-    </div>
-    <div class="field">
-      <label>紀錄類型</label>
-      <select id="recordTypeSelect">
-        <option value="">請選擇</option><option selected>來電</option><option>業務自填</option>
       </select>
     </div>
     <div class="field">
@@ -1266,6 +1266,7 @@ function clientCheck_() {
   if (!business) missing.push('負責業務（至少勾選一位）');
   if (!document.getElementById('fillDate').value) missing.push('填表日期');
   if (propertyTypes.length === 0 && !noProp) missing.push('物件類型（至少勾選一項）');
+  if (!document.getElementById('recordTypeSelect').value) missing.push('紀錄類型');
   if (!demandType) missing.push('需求類型');
   if (demandType === '詢問特定物件' && !document.getElementById('inquiryItemInput').value.trim()) missing.push('詢問的物件');
   if (demandType === '其他' && !document.getElementById('finalNoteInput').value.trim()) missing.push('其他需求／備註');
