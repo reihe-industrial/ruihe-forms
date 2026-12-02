@@ -1374,7 +1374,13 @@ function contractNoCheck_() {
     if (rsSel && m.rs && rsSel.value !== m.rs) { rsSel.value = m.rs; rsSel.dispatchEvent(new Event('change', { bubbles: true })); }
   }
 }
-document.addEventListener('input', function(e) { if (e.target && e.target.matches && e.target.matches('[data-label="契約編號"]')) contractNoCheck_(); });
+document.addEventListener('input', function(e) {
+  if (e.target && e.target.matches && e.target.matches('[data-label="契約編號"]')) {
+    var t = e.target, v = t.value;
+    if (/^[a-z]/.test(v)) { var pos = t.selectionStart; t.value = v.charAt(0).toUpperCase() + v.slice(1); try { t.setSelectionRange(pos, pos); } catch (err) {} }
+    contractNoCheck_();
+  }
+});
 document.addEventListener('change', function(e) { if (e.target && e.target.name === 'contractType') contractNoCheck_(); });
 function updateClientRequiredMarks_() {
   var optional = clientInfoOptional_();
