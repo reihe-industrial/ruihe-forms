@@ -973,7 +973,18 @@ document.addEventListener('click', function(e) {
     { type: me.type, key: me.key, label: '關聯物件', old: me.linked || '', value: add(me.linked, o.contract) },
     { type: o.type, key: o.key, label: '關聯物件', old: o.linked || '', value: add(o.linked, me.contract) }];
   b.disabled = true; b.textContent = '設定中…';
-  runServer('masterTableUpdate', auth.name, auth.code, changes).then(function(res) {
+  // 12/03：畫面上的「關聯物件」可能是舊的（一個物件拆好幾個委託，連續設定時）→ 遇到「內容被改過」就用最新內容加上去再試一次
+  var send = function(chs, retried) { return runServer('masterTableUpdate', auth.name, auth.code, chs).then(function(res) {
+    var cf = res.conflicts || [];
+    if (!retried && cf.length && !(res.skipped || []).length && cf.every(function(x) { return x.label === '關聯物件'; })) {
+      return send(cf.map(function(x) {
+        var mine = (x.key === me.key && x.type === me.type);
+        return { type: x.type, key: x.key, label: '關聯物件', old: x.now || '', value: add(x.now, mine ? o.contract : me.contract) };
+      }), true);
+    }
+    return res;
+  }); };
+  send(changes, false).then(function(res) {
     if ((res.skipped || []).length || (res.conflicts || []).length) {
       var why = (res.skipped || []).map(function(x) { return '沒寫進去：' + x.type + '「' + x.label + '」（後端不允許改這欄，或找不到那一列／那一欄）'; })
         .concat((res.conflicts || []).map(function(x) { return '內容被改過：' + x.type + '「' + x.label + '」現在是「' + (x.now || '空白') + '」'; })).join('\n');
