@@ -385,7 +385,7 @@
               <label for="fKeyword">關鍵字</label>
               <input type="search" id="fKeyword" placeholder="案名、地段、契約編號…" autocomplete="off">
             </div>
-            <div id="fDupWrap" hidden><label style="display:inline-flex;align-items:center;gap:6px;margin-top:22px;font-weight:700;"><input type="checkbox" id="fDup" style="width:auto;"> 只看相同、需要確認或相似的</label></div>
+            <div id="fDupWrap" hidden><label style="display:inline-flex;align-items:center;gap:6px;margin-top:22px;font-weight:700;"><input type="checkbox" id="fDup" style="width:auto;"> 只看相同、需要確認的</label></div>
             <div><label style="display:inline-flex;align-items:center;gap:6px;margin-top:22px;font-weight:700;"><input type="checkbox" id="fWide" style="width:auto;"> 表格顯示全部欄位（要左右捲）</label></div>
             <div class="filter-foot"><button type="button" class="btn ghost" id="clearBtn">清除篩選</button></div>
           </div>
@@ -665,7 +665,8 @@ function renderFilters() {
   $('fAgent').value = filters.agent;
 }
 // 重複／相似標記（後端算好，只有秘書、管理員那一份有）：地號、建號、地址
-function dupOf(t, i) { return (t.dup && t.dup[i]) || ''; }
+// 12/03：「相似」（例如同棟不同樓層）不再標出來，只標相同、需要確認
+function dupOf(t, i) { var d = (t.dup && t.dup[i]) || ''; return d.indexOf('相似') === 0 ? '' : d; }
 // 後端字串「相同｜說明」「需要確認｜說明」「相似｜說明」
 function dupCat(d) { return String(d || '').split('｜')[0]; }
 function dupText(d) { var k = String(d || '').indexOf('｜'); return k === -1 ? String(d || '') : String(d).substring(k + 1); }

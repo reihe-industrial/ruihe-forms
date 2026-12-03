@@ -470,7 +470,7 @@
         <div class="rem-body" id="bodyReq"></div>
       </details>
       <details class="rem" id="remDup" hidden>
-        <summary>物件：相同、需要確認或相似<span class="badge" id="cntDup">…</span></summary>
+        <summary>物件：相同或需要確認<span class="badge" id="cntDup">…</span></summary>
         <div class="rem-body" id="bodyDup"><div class="rem-empty loading">讀取中…</div></div>
       </details>
       <details class="rem" id="remCcP" hidden>
@@ -959,16 +959,16 @@ function renderDupReminder() {
   var items = [];
   c.tabs.forEach(function(t) {
     var ni = (t.columns || []).indexOf('案名');
-    (t.dup || []).forEach(function(d, i) { if (d) items.push({ name: ni === -1 ? '' : t.rows[i][ni], type: t.type, why: d }); });
+    (t.dup || []).forEach(function(d, i) { if (d && String(d).indexOf('相似') !== 0) items.push({ name: ni === -1 ? '' : t.rows[i][ni], type: t.type, why: d }); });
   });
   var order = { '相同': 0, '需要確認': 1, '相似': 2 };
   items.sort(function(a, b) { return order[a.why.split('｜')[0]] - order[b.why.split('｜')[0]]; });
   setBadge('cntDup', items.length, items.length ? 'hot' : '');
-  if (!items.length) { $('bodyDup').innerHTML = '<div class="rem-empty">目前沒有相同、需要確認或相似的物件。</div>'; return; }
+  if (!items.length) { $('bodyDup').innerHTML = '<div class="rem-empty">目前沒有相同或需要確認的物件。</div>'; return; }
   $('bodyDup').innerHTML = items.slice(0, 8).map(function(it) {
     return '<div class="rem-row dup"><div class="nm">' + esc(it.name || '（未填案名）') + '</div><div class="meta">' + esc(it.type) + '</div>' +
       '<div class="when"><b>' + esc(it.why.split('｜')[0]) + '</b>　' + esc(it.why.split('｜').slice(1).join('｜')) + '</div><div class="go"><a class="link-btn" href="master-table.html?dup=1">到資料維護看</a></div></div>';
-  }).join('') + (items.length > 8 ? '<div class="rem-empty">還有 ' + (items.length - 8) + ' 件，請到資料維護勾「只看相同、需要確認或相似的」。</div>' : '');
+  }).join('') + (items.length > 8 ? '<div class="rem-empty">還有 ' + (items.length - 8) + ' 件，請到資料維護勾「只看相同、需要確認的」。</div>' : '');
 }
 
 // ---------------- 預先載入各功能頁的資料 ----------------
