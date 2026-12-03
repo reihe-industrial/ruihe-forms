@@ -5514,9 +5514,29 @@ function editResetForm_() {
 }
 
 // 把「表單送出後在試算表被改過」的目前值帶進表單；帶不進去的（複選、地段等）回傳 false
-var EDIT_NOT_PATCHABLE_LABELS = ['詳細地址', '委託人聯絡地址', '契約編號'];
+var EDIT_NOT_PATCHABLE_LABELS = [];
 function editApplyCurrentValue_(label, value) {
   if (EDIT_NOT_PATCHABLE_LABELS.indexOf(label) !== -1) return false;
+  // 12/03：詳細地址、委託人聯絡地址也帶入試算表目前的值
+  if (label === '詳細地址') {
+    var di = document.getElementById('detailAddressInput'); if (!di) return false;
+    var pt = (document.getElementById('detailAddressPrefix') || {}).textContent || '';
+    var pf = pt.indexOf('（') === -1 ? pt : '';
+    di.value = String(value == null ? '' : value).split('；').map(function(x) { return pf && x.indexOf(pf) === 0 ? x.slice(pf.length) : x; }).join('；');
+    di.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+  if (label === '委託人聯絡地址') {
+    var cs = document.getElementById('clientAddrCounty'), ts = document.getElementById('clientAddrTown'), cd = document.getElementById('clientAddrDetail');
+    if (!cs || !ts || !cd) return false;
+    var rest = String(value == null ? '' : value).replace(/臺/g, '台'), cv = '', tv = '';
+    Array.prototype.forEach.call(cs.options, function(o) { if (o.value && rest.indexOf(o.value.replace(/臺/g, '台')) === 0 && o.value.length > cv.length) cv = o.value; });
+    if (cv) { rest = rest.slice(cv.length); cs.value = cv; cs.dispatchEvent(new Event('change')); }
+    Array.prototype.forEach.call(ts.options, function(o) { if (o.value && rest.indexOf(o.value) === 0 && o.value.length > tv.length) tv = o.value; });
+    if (tv) { rest = rest.slice(tv.length); ts.value = tv; }
+    cd.value = rest;
+    return true;
+  }
   var el = document.querySelector('#listingForm [data-label="' + label.replace(/"/g, '\\"') + '"]');
   if (!el) return false;
   value = String(value == null ? '' : value);
@@ -5566,6 +5586,8 @@ function editOpenCase_(key, btn, onFail) {
       if (data.legacy) {
         // 舊案件：從目前的值盡量還原
         notApplied = legacyRestore_(data.typeTab, data.values || {});
+        // 12/03：還原不了的欄位，直接把試算表目前的值放進表單（以試算表為準）；實在放不進去的，存檔時保留試算表目前的值
+        notApplied = notApplied.filter(function(f) { return !editApplyCurrentValue_(f.label, f.value); });
         legacyBaseline = collectFormValues_([]);
       } else {
         var form = data.form || {};
@@ -5594,7 +5616,8 @@ function editOpenCase_(key, btn, onFail) {
       });
       var notice = document.getElementById('editNotice');
       notice.innerHTML = '';
-      if (notApplied.length) {
+      // 12/03：舊案件（修改功能上線前建立）不再跳這個提醒，沒帶入的欄位存檔時保留試算表目前的值
+      if (false && notApplied.length) { // 12/03：不再顯示任何「沒帶入」提醒，表單直接以試算表目前的值為準
         var p = document.createElement('div');
         p.textContent = data.legacy
           ? '這是修改功能上線前建立的案件，系統已經盡量帶入目前的資料。下面這些欄位沒辦法自動帶入，請對照目前的值在表單裡補填：'
