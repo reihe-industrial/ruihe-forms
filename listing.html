@@ -6343,6 +6343,7 @@ function parseDeedPages_(rawPages, districtData) {
         var tot = partText.match(/權利範圍合計約\s*([\d,]+(?:\.\d+)?)\s*平方公尺/);
         if (tot) sharedTotalListed = (sharedTotalListed || 0) + deedNum_(tot[1]);
         var body = partText.replace(/【?權利範圍合計約[^】]*】?/g, ' ');
+        (function() { var nm, nre = /建號\s*-\s*\d+\s+(?:\S+段\s+)?(\d{3,5})-(\d{3,4})/g; rec.sharedNos = rec.sharedNos || []; while ((nm = nre.exec(body))) { var nn = deedNumberText_(nm[1], nm[2]); if (rec.sharedNos.indexOf(nn) === -1) rec.sharedNos.push(nn); } })();
         var chunks = body.split(/建號\s*-\s*\d+/).slice(1);
         if (!chunks.length) chunks = [body];
         chunks.forEach(function(ck) {
@@ -6477,6 +6478,17 @@ function parseDeedPages_(rawPages, districtData) {
           if (am && !right.amount) right.amount = am[1];
           var dt = t.match(/^登記日期\s*:?\s*民國\s*(\d+)\s*年\s*(\d+)\s*月\s*(\d+)\s*日/);
           if (dt && !right.date) right.date = { rocYear: +dt[1], month: +dt[2], day: +dt[3] };
+          // 12/03：設定權利範圍、共同擔保建號（大樓：用來推算這一戶的土地持分、只列這一戶的抵押）
+          if (/設定權利範圍/.test(t) && right.setD === undefined) {
+            var sf = t.match(/(\d[\d,]*)\s*分之\s*(\d[\d,]*)/);
+            if (sf) { right.setD = deedNum_(sf[1]); right.setN = deedNum_(sf[2]); }
+            else if (/全部/.test(t)) { right.setD = 1; right.setN = 1; }
+          }
+          if (/共同擔保建號/.test(t)) {
+            right.coBlds = right.coBlds || [];
+            var cm, cre = /(\d{3,5})-(\d{3,4})\s*[（(]/g, ctext = t.replace(/^.*?共同擔保建號/, '');
+            while ((cm = cre.exec(ctext))) { var cn = deedNumberText_(cm[1], cm[2]); if (right.coBlds.indexOf(cn) === -1) right.coBlds.push(cn); }
+          }
         });
         // 權利人統一編號是 8 碼（公司、銀行等法人），名稱沒判斷出來也當成機構
         if (right.holderKind === 'person' && right.holderId) { right.holderKind = 'institution'; right.holder = right.holderName_ || ''; }
@@ -6852,6 +6864,25 @@ function deedLandShareFraction_(land, owners) {
   return ratio > 0 ? { ratio: Math.min(1, ratio), text: texts.join('＋') } : null;
 }
 
+// 12/03：大樓、公寓，土地所有權人（例如建設公司）名下是好幾戶合起來的持分時，用抵押權「設定權利範圍」＋「共同擔保建號」推算這一戶的土地持分。
+// 只認：這筆抵押的共同擔保建號全都是這次勾選的建物；同一組建號有不同的設定範圍就不推算。
+function deedUnitLandFraction_(land, blds) {
+  var nums = {}; blds.forEach(function(b) { nums[b.number] = true; });
+  var groups = {}, bad = false;
+  ((land.ownership && land.ownership.rights) || []).forEach(function(rt) {
+    if (!rt.coBlds || !rt.coBlds.length || !rt.setD || !rt.setN) return;
+    if (!rt.coBlds.some(function(n) { return nums[n]; })) return;
+    if (!rt.coBlds.every(function(n) { return nums[n]; })) { bad = true; return; }
+    var k = rt.coBlds.slice().sort().join(','), v = rt.setN + '/' + rt.setD;
+    if (groups[k] && groups[k] !== v) bad = true; else groups[k] = v;
+  });
+  var ks = Object.keys(groups); if (bad || !ks.length) return null;
+  var n = 0, d = 1;
+  ks.forEach(function(k) { var p = groups[k].split('/'), pn = +p[0], pd = +p[1]; n = n * pd + pn * d; d = d * pd; });
+  var g = function(a, b) { return b ? g(b, a % b) : a; }, gg = g(n, d);
+  return { ratio: n / d, text: (n / gg) + '/' + (d / gg) };
+}
+
 function applyDeed_() {
   var out = document.getElementById('deedApplyResult');
   var chosen = deedState_.filter(function(x) { return x.include; });
@@ -6907,8 +6938,10 @@ function applyDeed_() {
     lands.forEach(function(l) {
       if (!l.areaM2) return;
       var f = currentType === '房屋' ? deedLandShareFraction_(l, bldOwners) : null;
+      var derived = false;
+      if (f && f.ratio < 1 && blds.length) { var uf = deedUnitLandFraction_(l, blds); if (uf && uf.ratio <= f.ratio + 1e-9) { f = uf; derived = true; } }
       var a = (f && f.ratio < 1) ? l.areaM2 * f.ratio : l.areaM2;
-      if (f && f.ratio < 1) landShareNotes.push('地號 ' + l.number + '：' + l.areaM2 + '㎡ × ' + f.text);
+      if (f && f.ratio < 1) landShareNotes.push('地號 ' + l.number + '：' + l.areaM2 + '㎡ × ' + f.text + (derived ? '（依這一戶抵押權的設定權利範圍推算，謄本沒有直接寫，請對照權狀）' : ''));
       sum += a;
       deedLotArea_[lotKey_(l.district, l.number)] = (deedLotArea_[lotKey_(l.district, l.number)] || 0) + a;
     });
@@ -7030,6 +7063,8 @@ function applyDeed_() {
     });
     if (attList.length) res.infos.push('附屬建物（m²）：' + attList.join('；') + '，合計 ' + (Math.round(attached * 100) / 100) + '，請跟謄本核對筆數。');
     if (hasShared) deedSetAuto_('共同使用面積(m²)', String(Math.round(shared * 100) / 100), res);
+    var sharedNoTexts = blds.filter(function(b) { return b.sharedNos && b.sharedNos.length; }).map(function(b) { return '建號 ' + b.number + ' 的共有建號 ' + b.sharedNos.join('、'); });
+    if (sharedNoTexts.length) res.infos.push('共有部分：' + sharedNoTexts.join('；') + '（只算進共同使用面積，不寫進「建號」欄）');
     else if (deedField_('共同使用面積(m²)')) res.notes.push('這份謄本沒有列出共有部分的面積，「共同使用面積」請從權狀填寫');
 
     // 建築完成日
@@ -7322,10 +7357,13 @@ function applyDeed_() {
     // 他項權利：同一筆抵押（種類、權利人、金額相同）合併成一行，各地號／建號分別標設定日；限制登記（查封等）也寫在這裡
     var rightMap = {}, rightOrder = [];
     function rocDateText2_(d) { return '民國' + d.rocYear + '年' + d.month + '月' + d.day + '日'; }
+    var rightSkipped = 0, bldNumSet_ = {}; blds.forEach(function(b) { bldNumSet_[b.number] = true; });
     chosen.forEach(function(x) {
       var r = x.rec;
       var lbl = recLabel_(r);
       ((r.ownership && r.ownership.rights) || []).forEach(function(rt) {
+        // 12/03：大樓的土地他項權利部會列出整筆地號上所有戶的抵押；共同擔保建號都不是這次勾選的建物，就是其他戶的，不列
+        if (blds.length && rt.coBlds && rt.coBlds.length && !rt.coBlds.some(function(n) { return bldNumSet_[n]; })) { rightSkipped++; return; }
         var key = [rt.type, rt.holder, rt.holderKind, rt.amount].join('|');
         if (!rightMap[key]) { rightMap[key] = { rt: rt, items: [] }; rightOrder.push(key); }
         var itemText = lbl + (rt.date ? ' 設定日' + rocDateText2_(rt.date) : '');
@@ -7343,6 +7381,7 @@ function applyDeed_() {
       var rs = x.rec.ownership && x.rec.ownership.restrictions;
       if (rs && rs.length) rightLines.push('限制登記：' + rs.join('、') + '（' + recLabel_(x.rec) + '）');
     });
+    if (rightSkipped) res.notes.push('土地他項權利部有 ' + rightSkipped + ' 筆抵押的共同擔保建號不是這次上傳的建物（其他戶的），已略過不列入「他項權利」');
     if (rightLines.length) deedSetInput_('他項權利', rightLines.join('\n'), res);
     if (restrictNotes.length) res.notes.push('謄本載有限制登記（' + restrictNotes.join('；') + '），請特別留意');
     if (shareNotes.length) res.notes.push('所有權部顯示可能是共有（' + shareNotes.join('；') + '），出售需全體所有權人同意，請確認');
