@@ -503,10 +503,10 @@
     if (page !== 'listing.html') {
       setTimeout(function() {
         try {
-          if (localStorage.getItem('ruihe_listing_options_v1')) return;
+          if (localStorage.getItem('ruihe_listing_options_v2')) return;
           fetch('https://script.google.com/macros/s/AKfycbx8cp8ArkFb4RXXom9UCR2cAqc8MdU6AZlBznwkSx34tQoYR2xEH0I1oJzouip-fyJJQw/exec', { method: 'POST', body: JSON.stringify({ fn: 'getListingFormOptions', args: [] }) })
             .then(function(r) { return r.json(); })
-            .then(function(res) { if (res && res.ok && res.result && res.result.districtData && Object.keys(res.result.districtData).length) localStorage.setItem('ruihe_listing_options_v1', JSON.stringify(res.result)); })
+            .then(function(res) { if (res && res.ok && res.result && res.result.districtData && Object.keys(res.result.districtData).length) localStorage.setItem('ruihe_listing_options_v2', JSON.stringify(res.result)); })
             .catch(function() {});
         } catch (e) {}
       }, 2500);
@@ -1815,7 +1815,7 @@ function sendListingSubmission_(fieldValues, submitBtn, msgBox) {
 // ------------------------------------------------------------
 // 表單選項（業務名單、地段資料，約 300KB）：存在這台裝置上，下次打開直接用、不用等；
 // 同時在背景拿最新的存起來，下次打開就是新的（地段資料很少變，新同事最慢下次打開會出現）
-var OPTIONS_CACHE_KEY = 'ruihe_listing_options_v1';
+var OPTIONS_CACHE_KEY = 'ruihe_listing_options_v2';
 function fetchFreshOptions_() {
   return runServer('getListingFormOptions').then(function(options) {
     try { localStorage.setItem(OPTIONS_CACHE_KEY, JSON.stringify(options)); } catch (e) {}
@@ -1837,6 +1837,7 @@ if (!cachedOptions_) {
 // 有暫存：先用暫存的畫面，背景拿到最新的之後，業務名單有變、而且還沒勾任何人，就靜靜地換成最新的
 if (cachedOptions_) {
   fetchFreshOptions_().then(function(fresh) {
+    if (fresh && fresh.districtData && Object.keys(fresh.districtData).length) districtData = fresh.districtData;
     if (!fresh || !fresh.personList || EDIT_MODE) return;
     if (JSON.stringify(fresh.personList) === JSON.stringify(personList)) return;
     if (document.querySelector('.businessPersonCheckbox:checked')) return;
