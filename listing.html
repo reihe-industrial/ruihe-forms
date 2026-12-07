@@ -5549,6 +5549,7 @@ function editApplyCurrentValue_(label, value) {
     if (!pm) return false;
     var unit = pm[2].trim();
     if (!unit && label === '服務費') unit = unitSel.value; // 改成帶單位之前填的是純數字
+    if (label === '服務費' && unit === '%' && !pm[2].trim() && +pm[1] > 0 && +pm[1] < 1) pm[1] = String(Math.round(+pm[1] * 10000) / 100); // 試算表把 4% 自動轉成 0.04，換回 4
     if (!Array.prototype.some.call(unitSel.options, function(o) { return o.value === unit; })) return false;
     el.value = pm[1]; unitSel.value = unit; fire(el);
     return true;
