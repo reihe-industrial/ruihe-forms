@@ -6344,7 +6344,7 @@ function parseDeedPages_(rawPages, districtData) {
         var tot = partText.match(/權利範圍合計約\s*([\d,]+(?:\.\d+)?)\s*平方公尺/);
         if (tot) sharedTotalListed = (sharedTotalListed || 0) + deedNum_(tot[1]);
         var body = partText.replace(/【?權利範圍合計約[^】]*】?/g, ' ');
-        (function() { var nm, nre = /建號\s*-\s*\d+\s+(?:\S+段\s+)?(\d{3,5})-(\d{3,4})/g; rec.sharedNos = rec.sharedNos || []; while ((nm = nre.exec(body))) { var nn = deedNumberText_(nm[1], nm[2]); if (rec.sharedNos.indexOf(nn) === -1) rec.sharedNos.push(nn); } })();
+        (function() { var nm, nre = /(?:建號\s*-\s*\d+\s+(?:\S+段\s+)?|共有部分\s*[:：]\s*(?:\S*段)?\s*)(\d{3,5})-(\d{3,4})/g; rec.sharedNos = rec.sharedNos || []; while ((nm = nre.exec(body))) { var nn = deedNumberText_(nm[1], nm[2]); if (rec.sharedNos.indexOf(nn) === -1) rec.sharedNos.push(nn); } })();
         var chunks = body.split(/建號\s*-\s*\d+/).slice(1);
         if (!chunks.length) chunks = [body];
         chunks.forEach(function(ck) {
@@ -6485,9 +6485,14 @@ function parseDeedPages_(rawPages, districtData) {
             if (sf) { right.setD = deedNum_(sf[1]); right.setN = deedNum_(sf[2]); }
             else if (/全部/.test(t)) { right.setD = 1; right.setN = 1; }
           }
+          if (/共同擔保地號/.test(t)) {
+            right.coLands = right.coLands || [];
+            var lm, lre = /(\d{3,5})-(\d{3,4})/g, ltext = t.replace(/^.*?共同擔保地號/, '').replace(/[（(][^）)]*[）)]/g, ' ');
+            while ((lm = lre.exec(ltext))) { var ln = deedNumberText_(lm[1], lm[2]); if (right.coLands.indexOf(ln) === -1) right.coLands.push(ln); }
+          }
           if (/共同擔保建號/.test(t)) {
             right.coBlds = right.coBlds || [];
-            var cm, cre = /(\d{3,5})-(\d{3,4})\s*[（(]/g, ctext = t.replace(/^.*?共同擔保建號/, '');
+            var cm, cre = /(\d{3,5})-(\d{3,4})/g, ctext = t.replace(/^.*?共同擔保建號/, '').replace(/[（(][^）)]*[）)]/g, ' ');
             while ((cm = cre.exec(ctext))) { var cn = deedNumberText_(cm[1], cm[2]); if (right.coBlds.indexOf(cn) === -1) right.coBlds.push(cn); }
           }
         });
@@ -7382,6 +7387,17 @@ function applyDeed_() {
       var rs = x.rec.ownership && x.rec.ownership.restrictions;
       if (rs && rs.length) rightLines.push('限制登記：' + rs.join('、') + '（' + recLabel_(x.rec) + '）');
     });
+    (function() {
+      var landNos_ = {}; chosen.forEach(function(x) { if (x.rec.kind === 'land') landNos_[x.rec.number] = true; });
+      var extra_ = [];
+      rightOrder.forEach(function(k) {
+        var rt = rightMap[k].rt, more = [];
+        (rt.coLands || []).forEach(function(n) { if (!landNos_[n]) more.push(n + ' 地號'); });
+        (rt.coBlds || []).forEach(function(n) { if (!bldNumSet_[n]) more.push(n + ' 建號'); });
+        if (more.length) extra_.push((rt.holder || rt.holderName_ || '抵押權人') + ' ' + (rt.amount || '') + ' 元：還同時擔保 ' + more.join('、'));
+      });
+      if (extra_.length) res.notes.push('「他項權利」的抵押金額是共同擔保的整體設定金額，下列抵押還擔保這次沒上傳的地號／建號，不是只有這個物件：' + extra_.join('；'));
+    })();
     if (rightSkipped) res.notes.push('土地他項權利部有 ' + rightSkipped + ' 筆抵押的共同擔保建號不是這次上傳的建物（其他戶的），已略過不列入「他項權利」');
     if (rightLines.length) deedSetInput_('他項權利', rightLines.join('\n'), res);
     if (restrictNotes.length) res.notes.push('謄本載有限制登記（' + restrictNotes.join('；') + '），請特別留意');
