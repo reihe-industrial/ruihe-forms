@@ -5634,6 +5634,9 @@ function editOpenCase_(key, btn, onFail) {
   if (!editAuth_) return;
   if (btn) { btn.disabled = true; btn.textContent = '載入中…'; }
   var slowTimer_ = btn ? setTimeout(function() { btn.textContent = '還在讀取，請稍等…'; }, 6000) : 0;
+  // 115/12/09 加快：照片清單跟案件資料同時讀（不再等案件資料讀完才開始，省下一次等待）
+  editPhotoPre_ = { key: key, p: runServer('editListPhotos', editAuth_.name, editAuth_.code, key) };
+  editPhotoPre_.p.catch(function() {});
   Promise.all([runServer('editLoadCase', editAuth_.name, editAuth_.code, key), initReady_])
     .then(function(all) {
       var data = all[0];
@@ -5880,7 +5883,8 @@ function editLoadPhotos_(key) {
   grid.innerHTML = ''; grid.style.display = 'none';
   editRenderPhotoInfo_(0, true);
   var token = editPhotoToken_ = (editPhotoToken_ || 0) + 1; // 連續打開兩次時只用最後一次的結果（不然檔案會重複出現）
-  runServer('editListPhotos', editAuth_.name, editAuth_.code, key)
+  var pre = (editPhotoPre_ && editPhotoPre_.key === key) ? editPhotoPre_.p : null; editPhotoPre_ = null;
+  (pre || runServer('editListPhotos', editAuth_.name, editAuth_.code, key))
     .then(function(res) {
       if (!editCase_ || editCase_.key !== key || token !== editPhotoToken_) return;
       var files = res.files || [];
@@ -5933,7 +5937,7 @@ function editFetchThumbs_(key, token, files) {
   }
   return Promise.all([worker(), worker(), worker()]);
 }
-var editPhotoToken_ = 0;
+var editPhotoToken_ = 0, editPhotoPre_ = null;
 function editPhotoTile_(key, f) {
   var tile = document.createElement('div'); tile.className = 'photo-tile'; tile.setAttribute('data-id', f.id);
   var th = document.createElement('div'); th.className = 'thumb';
