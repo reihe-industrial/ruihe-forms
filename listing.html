@@ -5392,23 +5392,59 @@ var editMatch_ = null, editMatchLoading_ = false;
 function editLoadMatch_() {
   if (editMatch_ || editMatchLoading_ || !window.RuiheMatch || !editAuth_) return;
   editMatchLoading_ = true;
-  Promise.all([RuiheMatch.loadListings(editAuth_), RuiheMatch.loadClients(editAuth_)]).then(function(a) {
+  Promise.all([RuiheMatch.loadListings(editAuth_, editMatchFresh_('listings')), RuiheMatch.loadClients(editAuth_, editMatchFresh_('clients'))]).then(function(a) {
     editMatch_ = { listings: a[0], clients: a[1] };
     editRenderList_();
   }).catch(function() {}).then(function() { editMatchLoading_ = false; });
 }
 // 配對按鈕：自己負責的；秘書、管理員每一筆都有
 function editIsMine_(names) { return !!editAuth_ && (editRole_ === '秘書' || editRole_ === '管理員' || editAgentNames_(names).indexOf(editAuth_.name) !== -1); }
+// 115/12/09 加快：先用這台裝置上次的資料馬上配對，後端確認有新資料才換掉、重算數字；配對數字改成分批算，不卡住清單
+var editMatchCnt_ = {}, editMatchQueue_ = [], editMatchBusy_ = false;
+function editMatchFresh_(which) {
+  return function(list) {
+    if (!editMatch_) return;
+    editMatch_[which] = list; editMatch_.idx = null; editMatchCnt_ = {};
+    editRenderList_();
+  };
+}
 function editMatchFind_(kind, key) {
   if (!editMatch_) return null;
-  return (kind === 'case' ? editMatch_.listings : editMatch_.clients).filter(function(x) { return x.key === key; })[0] || null;
+  if (!editMatch_.idx) {
+    editMatch_.idx = { case: {}, need: {} };
+    editMatch_.listings.forEach(function(x) { if (x.key && !editMatch_.idx.case[x.key]) editMatch_.idx.case[x.key] = x; });
+    editMatch_.clients.forEach(function(x) { if (x.key && !editMatch_.idx.need[x.key]) editMatch_.idx.need[x.key] = x; });
+  }
+  return editMatch_.idx[kind === 'case' ? 'case' : 'need'][key] || null;
+}
+function editMatchCount_(kind, key) {
+  var k = kind + '|' + key;
+  if (k in editMatchCnt_) return editMatchCnt_[k];
+  var it = editMatchFind_(kind, key); if (!it) return null;
+  var n = (kind === 'case' ? RuiheMatch.matchesForListing(it, editMatch_.clients) : RuiheMatch.matchesForClient(it, editMatch_.listings)).length;
+  editMatchCnt_[k] = n;
+  return n;
+}
+function editMatchPump_() {
+  if (editMatchBusy_) return;
+  editMatchBusy_ = true;
+  (function step() {
+    var t0 = Date.now();
+    while (editMatchQueue_.length && Date.now() - t0 < 25) {
+      var b = editMatchQueue_.shift();
+      if (!b.isConnected || !editMatch_) continue;
+      var n = editMatchCount_(b._mk[0], b._mk[1]);
+      b.textContent = n === null ? '配對' : '配對（' + n + '）';
+    }
+    if (editMatchQueue_.length) setTimeout(step, 0); else editMatchBusy_ = false;
+  })();
 }
 function editMatchBtn_(kind, key) {
   var b = document.createElement('button');
   b.type = 'button'; b.className = 'edit-btn secondary';
-  var it = editMatchFind_(kind, key), n = null;
-  if (it) n = (kind === 'case' ? RuiheMatch.matchesForListing(it, editMatch_.clients) : RuiheMatch.matchesForClient(it, editMatch_.listings)).length;
-  b.textContent = n === null ? '配對' : '配對（' + n + '）';
+  var k_ = kind + '|' + key;
+  b.textContent = (editMatch_ && (k_ in editMatchCnt_) && editMatchCnt_[k_] !== null) ? '配對（' + editMatchCnt_[k_] + '）' : '配對';
+  if (editMatch_ && !(k_ in editMatchCnt_)) { b._mk = [kind, key]; editMatchQueue_.push(b); setTimeout(editMatchPump_, 0); }
   b.addEventListener('click', function() { editShowMatch_(kind, key); });
   return b;
 }
@@ -5430,7 +5466,7 @@ function editShowMatch_(kind, key) {
     document.getElementById('emNear').addEventListener('change', function() { show(this.checked); });
   };
   if (editMatch_) show(false);
-  else Promise.all([RuiheMatch.loadListings(editAuth_), RuiheMatch.loadClients(editAuth_)]).then(function(a) { editMatch_ = { listings: a[0], clients: a[1] }; show(false); editRenderList_(); })
+  else Promise.all([RuiheMatch.loadListings(editAuth_, editMatchFresh_('listings')), RuiheMatch.loadClients(editAuth_, editMatchFresh_('clients'))]).then(function(a) { editMatch_ = { listings: a[0], clients: a[1] }; show(false); editRenderList_(); })
     .catch(function(err) { dlg.body.innerHTML = '<div style="color:#B3261E;">讀取失敗：' + RuiheMatch.esc(err.message || '連不上系統') + '</div>'; });
 }
 function editSetTab_(tab) {
@@ -5873,15 +5909,36 @@ function editLoadPhotos_(key) {
         dl.appendChild(db2); grid.insertBefore(dl, grid.firstChild);
       }
       grid.style.display = files.length ? '' : 'none';
+      editFetchThumbs_(key, token, files);
     })
     .catch(function(err) { document.getElementById('editPhotoInfo').textContent = '讀取已上傳的照片失敗：' + err.message; });
 }
+// 115/12/09 加快：清單先出來，縮圖每 6 張一批、同時問 3 批，哪張先到哪張先顯示
+function editFetchThumbs_(key, token, files) {
+  var need = files.filter(function(f) { return !f.thumb && /^(image\/|application\/pdf)/.test(f.mime || ''); }).map(function(f) { return f.id; });
+  var chunks = [], idx = 0;
+  for (var i = 0; i < need.length; i += 6) chunks.push(need.slice(i, i + 6));
+  function worker() {
+    if (idx >= chunks.length) return Promise.resolve();
+    var ids = chunks[idx++];
+    return runServer('editPhotoThumbs', editAuth_.name, editAuth_.code, key, ids).then(function(res) {
+      if (!editCase_ || editCase_.key !== key || token !== editPhotoToken_) return;
+      var th = (res && res.thumbs) || {};
+      ids.forEach(function(id) {
+        var tile = document.querySelector('#editPhotoGrid .photo-tile[data-id="' + id + '"] .thumb'); if (!tile) return;
+        if (th[id]) { tile.style.backgroundImage = 'url("' + th[id] + '")'; tile.textContent = ''; }
+        else if (tile.textContent === '讀取中…') tile.textContent = '檔案';
+      });
+    }).catch(function() {}).then(worker);
+  }
+  return Promise.all([worker(), worker(), worker()]);
+}
 var editPhotoToken_ = 0;
 function editPhotoTile_(key, f) {
-  var tile = document.createElement('div'); tile.className = 'photo-tile';
+  var tile = document.createElement('div'); tile.className = 'photo-tile'; tile.setAttribute('data-id', f.id);
   var th = document.createElement('div'); th.className = 'thumb';
   if (f.thumb) th.style.backgroundImage = 'url("' + f.thumb + '")';
-  else th.textContent = /pdf/i.test(f.mime) ? 'PDF' : '檔案';
+  else th.textContent = /pdf/i.test(f.mime) ? 'PDF' : (/^image\//.test(f.mime || '') ? '讀取中…' : '檔案');
   var nm = document.createElement('div'); nm.className = 'fname'; nm.textContent = String(f.name).replace(/^(委託書|物件資訊)_/, ''); nm.title = f.name;
   var acts = document.createElement('div'); acts.className = 'acts';
   var vb = document.createElement('button'); vb.type = 'button'; vb.className = 'view'; vb.textContent = '查看';
