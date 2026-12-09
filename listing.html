@@ -5533,7 +5533,8 @@ function editRenderList_() {
     row.appendChild(tag); row.appendChild(name);
     if (c.editable) {
       var btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'edit-btn'; btn.textContent = '修改';
+      btn.type = 'button'; btn.className = 'edit-btn'; btn.textContent = '修改'; btn.setAttribute('data-open-key', c.key);
+      if (editOpeningKey_ === c.key) { btn.textContent = '載入中…'; btn.disabled = true; }
       btn.addEventListener('click', function() { editOpenCase_(c.key, btn); });
       var acts = document.createElement('div'); acts.className = 'row-actions';
       if (editIsMine_(c.agents)) acts.appendChild(editMatchBtn_('case', c.key));
@@ -5630,10 +5631,20 @@ function editApplyCurrentValue_(label, value) {
   return false;
 }
 
+// 115/12/09：清單在背景會重畫（配對資料讀完、清單更新、待刪除狀態…），按「修改」後按鈕被換成新的，畫面看起來沒反應；
+// 改成記住正在打開哪一件：重畫時新按鈕直接顯示「載入中…」，重複按也不會再送一次
+var editOpeningKey_ = '';
+function editOpenBtnsSet_(key, text, disabled) {
+  var bs = document.querySelectorAll('#editCaseList button[data-open-key]');
+  for (var i = 0; i < bs.length; i++) if (bs[i].getAttribute('data-open-key') === key) { bs[i].textContent = text; bs[i].disabled = disabled; }
+}
 function editOpenCase_(key, btn, onFail) {
-  if (!editAuth_) return;
+  if (!editAuth_) { showToast('登入已經失效，請回首頁重新登入。', 'error'); return; }
+  if (editOpeningKey_) return; // 已經在打開一件了
+  editOpeningKey_ = key;
+  editOpenBtnsSet_(key, '載入中…', true);
   if (btn) { btn.disabled = true; btn.textContent = '載入中…'; }
-  var slowTimer_ = btn ? setTimeout(function() { btn.textContent = '還在讀取，請稍等…'; }, 6000) : 0;
+  var slowTimer_ = setTimeout(function() { editOpenBtnsSet_(key, '還在讀取，請稍等…', true); }, 6000);
   // 115/12/09 加快：照片清單跟案件資料同時讀（不再等案件資料讀完才開始，省下一次等待）
   editPhotoPre_ = { key: key, p: runServer('editListPhotos', editAuth_.name, editAuth_.code, key) };
   editPhotoPre_.p.catch(function() {});
@@ -5722,7 +5733,7 @@ function editOpenCase_(key, btn, onFail) {
       if (/Unexpected token|JSON|Failed to fetch|NetworkError|Load failed/i.test(m)) m = '伺服器剛剛沒有回應（可能正在忙），請再按一次「修改」。';
       showToast(m || '打不開這個案件，請再按一次「修改」。', 'error'); if (onFail) onFail(err);
     })
-    .then(function() { if (slowTimer_) clearTimeout(slowTimer_); if (btn) { btn.disabled = false; btn.textContent = '修改'; } });
+    .then(function() { if (slowTimer_) clearTimeout(slowTimer_); editOpeningKey_ = ''; editOpenBtnsSet_(key, '修改', false); if (btn) { btn.disabled = false; btn.textContent = '修改'; } });
 }
 
 // ============================================================
