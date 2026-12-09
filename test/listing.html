@@ -5601,10 +5601,10 @@ var EDIT_QUICK_SPEC_ = [
   { label: '使用狀態', kind: 'use' },
   { label: '總價', kind: 'text', hint: '只打數字會自動補單位' },
   { label: '單價', kind: 'text', hint: '只打數字會自動補單位' },
-  { label: '底價(萬)', kind: 'text', hint: '數字，單位是萬' },
-  { label: '服務費', kind: 'text', hint: '買賣例：4%　租賃例：1個月' },
-  { label: '押金', kind: 'text', hint: '例：2個月' },
-  { label: '租期', kind: 'text', hint: '例：1年' },
+  { label: '底價(萬)', kind: 'text', hint: '數字，單位是萬', only: '售' },
+  { label: '服務費', kind: 'text', hint: '買賣例：4%　租賃例：1個月', hintBy: { '售': '例：4%', '租': '例：1個月' } },
+  { label: '押金', kind: 'text', hint: '例：2個月', only: '租' },
+  { label: '租期', kind: 'text', hint: '例：1年', only: '租' },
   { label: '合約起始', kind: 'date' },
   { label: '合約到期', kind: 'date' },
   { label: '契約編號', kind: 'text' },
@@ -5628,6 +5628,7 @@ function editQuickPanel_(c, row, qbtn) {
   var syncSt = function() { var on = status() !== '銷售中'; stFields.forEach(function(el) { el.style.display = on ? '' : 'none'; }); };
   EDIT_QUICK_SPEC_.forEach(function(sp) {
     if (!Object.prototype.hasOwnProperty.call(d.base, sp.label)) return;
+    if (sp.only && c.rs && c.rs !== sp.only) return; // 售案不顯示租案才有的欄位（押金、租期），租案不顯示售案才有的（底價）
     var wrap = document.createElement('div'); wrap.className = 'qf' + (sp.wide ? ' wide' : '');
     var lab = document.createElement('label'); lab.textContent = sp.label; wrap.appendChild(lab);
     var el, val = cur(sp.label);
@@ -5645,7 +5646,7 @@ function editQuickPanel_(c, row, qbtn) {
       el = document.createElement('input'); el.type = 'text'; el.value = val;
       if (sp.kind === 'use') { el.setAttribute('list', 'quickUseList'); }
       if (sp.kind === 'date') el.placeholder = '例：115年12月9日';
-      if (sp.hint) el.placeholder = sp.hint;
+      if (sp.hint) el.placeholder = (sp.hintBy && c.rs && sp.hintBy[c.rs]) || sp.hint;
     }
     var isDateInput = sp.kind === 'date' && el.type === 'date';
     var onChange = function() {
