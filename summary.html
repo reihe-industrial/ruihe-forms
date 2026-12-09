@@ -347,7 +347,7 @@
             </div>
             <div>
               <label for="fKeyword">關鍵字</label>
-              <input type="search" id="fKeyword" placeholder="案名、地段" autocomplete="off">
+              <input type="search" id="fKeyword" placeholder="案名、地段、契約編號" autocomplete="off">
             </div>
             <div class="span2">
               <span class="flabel">區域</span>
@@ -672,7 +672,7 @@ function buildItems() {
       land: firstNumber(cell(row, C.land)),
       bld: firstNumber(cell(row, C.bld)),
       total: toWan(cell(row, C.total)),
-      search: [cell(row, C.name), cell(row, C.section), cell(row, C.agent)].join(' ').toLowerCase(),
+      search: [cell(row, C.name), cell(row, C.section), cell(row, C.agent), (data.nos || [])[i] || ''].join(' ').toLowerCase(),
       num: {},
     };
     NUMERIC_LABELS.forEach(function(l) {
@@ -1016,7 +1016,7 @@ function checkForUpdates(manual) {
         if (manual) toast('已經是最新資料');
       } else {
         var hadData = !!data;
-        data = { version: res.version, columns: res.columns || [], rows: res.rows || [], dates: res.dates || [], keys: res.keys || [], coords: res.coords || [], checkedAt: Date.now() };
+        data = { version: res.version, columns: res.columns || [], rows: res.rows || [], dates: res.dates || [], keys: res.keys || [], nos: res.nos || [], coords: res.coords || [], checkedAt: Date.now() };
         saveCache();
         buildItems();
         applyAndRender();
