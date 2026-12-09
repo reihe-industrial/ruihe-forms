@@ -3358,7 +3358,7 @@ document.getElementById('addBuildingBtn').addEventListener('click', addBuildingE
 // ------------------------------------------------------------
 // 草稿暫存（存在瀏覽器的 localStorage 裡，不用登入 Google 帳號）：
 // 填到一半離開或關掉分頁，重新打開同一個網址會問要不要接著繼續。
-// 照片沒辦法存進草稿（localStorage 放不下檔案本身），恢復後要重新選。
+// 檔案本身放不進 localStorage；已經上傳到雲端硬碟的檔案，草稿只記連結（uploads），雲端暫存時後端會把檔案搬進草稿的附件資料夾（115/12/09）。
 // ------------------------------------------------------------
 var DRAFT_STORAGE_KEY = 'ruiheListingFormDraft';
 
@@ -3471,6 +3471,11 @@ function collectDraft_() {
   var detailAddrInput = document.getElementById('detailAddressInput');
   if (detailAddrInput) draft.detailAddressInputValue = detailAddrInput.value;
 
+  // 115/12/09：已經傳好的檔案（照片、謄本、委託書）也記進草稿，換電腦接著填時不用重傳
+  draft.uploads = (typeof uploadItems !== 'undefined' ? uploadItems : []).filter(function(it) { return it.status === 'done' && it.url; }).map(function(it) {
+    return { url: it.url, fileId: it.fileId || '', name: it.file.name, size: it.origSize || it.file.size || 0, type: it.file.type || '', cat: it.cat || '圖片', tag: it.tag || '', keepOriginal: !!it.keepOriginal };
+  });
+
   return draft;
 }
 
@@ -3507,7 +3512,20 @@ function saveDraftToLocalStorage_() {
 
 function clearDraft_() { draftsRemoveCurrent_(); } // 送出成功：只刪這一份
 
+function restoreDraftUploads_(draft) {
+  if (EDIT_MODE || !draft || !draft.uploads || !draft.uploads.length) return;
+  var have = {};
+  uploadItems.forEach(function(it) { if (it.fileId) have[it.fileId] = true; });
+  draft.uploads.forEach(function(x) {
+    if (!x || !x.url || (x.fileId && have[x.fileId])) return;
+    uploadItems.push({ id: ++uploadSeq, file: { name: x.name, size: x.size, type: x.type }, cat: x.cat, keepOriginal: !!x.keepOriginal, forcedOriginal: !!x.keepOriginal && !/^image\//.test(x.type || ''), tag: x.tag || '', gen: 0,
+      status: 'done', tries: 0, origSize: x.size, sentSize: x.size, error: '', url: x.url, fileId: x.fileId, cancelled: false, restored: true });
+  });
+  renderUploadLists_();
+  persistUploads_();
+}
 function restoreDraft_(draft) {
+  restoreDraftUploads_(draft);
   // 1. 先切換到草稿當時的類型，重建對應的物件資訊欄位
   currentType = draft.type || '廠房';
   document.querySelectorAll('input[name="typeTab"]').forEach(function(radio) {
@@ -4043,6 +4061,7 @@ function persistUploads_() {
     var list = uploadItems.filter(function(it) { return it.status === 'done' && it.url; }).map(function(it) {
       return { url: it.url, fileId: it.fileId, name: it.file.name, size: it.origSize || 0, type: it.file.type || '', cat: it.cat || '圖片', tag: it.tag || '', keepOriginal: !!it.keepOriginal };
     });
+    clearTimeout(draftSaveTimer_); draftSaveTimer_ = setTimeout(function() { draftSaveTimer_ = null; saveDraftToLocalStorage_(); }, 1500); // 檔案傳好或移除，草稿也跟著更新（雲端暫存會連檔案一起存）
     if (!list.length) { localStorage.removeItem(UPLOAD_KEEP_KEY_); return; }
     localStorage.setItem(UPLOAD_KEEP_KEY_, JSON.stringify({ t: Date.now(), who: lg_()[0], items: list }));
   } catch (e) {}
@@ -7448,7 +7467,11 @@ document.getElementById('deedInput').addEventListener('change', function() {
     var btn = this;
     if (!saveDraftToLocalStorage_()) { document.getElementById('cloudSaveSt').textContent = RuiheDrafts.statusText('empty'); return; }
     btn.disabled = true;
-    DRAFTS_.flush().then(function() { btn.disabled = false; });
+    var st = document.getElementById('cloudSaveSt');
+    (pendingUploadCount_() > 0 ? (st.textContent = '等檔案上傳完…', waitForUploads_()) : Promise.resolve()).then(function() {
+      saveDraftToLocalStorage_(); // 檔案傳完後再存一次，草稿才會帶到檔案
+      return DRAFTS_.flush();
+    }).then(function() { btn.disabled = false; });
   });
   var submitBtn = document.getElementById('submitBtn');
   document.getElementById('lfGo').addEventListener('click', function() { if (submitBtn && !submitBtn.disabled) submitBtn.click(); });
