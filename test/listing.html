@@ -5546,6 +5546,11 @@ function editRenderList_() {
       if (editOpeningKey_ === c.key) { btn.textContent = '載入中…'; btn.disabled = true; }
       if (editSavingKey_ === c.key) { btn.textContent = '儲存中…'; btn.disabled = true; }
       btn.addEventListener('click', function() { editOpenCase_(c.key, btn); });
+      var hoverT_ = 0;
+      btn.addEventListener('mouseenter', function() { clearTimeout(hoverT_); hoverT_ = setTimeout(function() { editPrefetchStart_(c.key); }, 150); });
+      btn.addEventListener('mouseleave', function() { clearTimeout(hoverT_); });
+      btn.addEventListener('touchstart', function() { editPrefetchStart_(c.key); }, { passive: true });
+      btn.addEventListener('focus', function() { editPrefetchStart_(c.key); });
       var acts = document.createElement('div'); acts.className = 'row-actions';
       if (editIsMine_(c.agents)) acts.appendChild(editMatchBtn_('case', c.key));
       var hasQuick_ = c.q && Object.keys(c.q).length;
@@ -5568,6 +5573,7 @@ function editRenderList_() {
           if (open) { open.parentNode.removeChild(open); delete editQuickDraft_[c.key]; qbtn.textContent = '快速改'; return; }
           editQuickDraft_[c.key] = { base: Object.assign({ '案名': c.caseName || '' }, c.q), vals: {} };
           row.appendChild(editQuickPanel_(c, row, qbtn)); qbtn.textContent = '收起';
+          editPrefetchStart_(c.key);
         });
       }
     } else {
@@ -5730,6 +5736,7 @@ function editQuickSave_(c, panel, saveBtn) {
       if (c.q['合約到期'] !== undefined) c.expiry = c.q['合約到期'];
       if (c.q['契約編號'] !== undefined) c.contractNo = c.q['契約編號'];
       editSaveLists_();
+      editPrefetchClear_();
       delete editQuickDraft_[c.key];
       editRenderList_();
       showToast('「' + (c.caseName || '案件') + '」已儲存。', 'success');
@@ -5821,6 +5828,27 @@ function editOpenBtnsSet_(key, text, disabled) {
   var bs = document.querySelectorAll('#editCaseList button[data-open-key]');
   for (var i = 0; i < bs.length; i++) if (bs[i].getAttribute('data-open-key') === key) { bs[i].textContent = text; bs[i].disabled = disabled; }
 }
+// 115/12/09 預先載入：滑鼠停在「修改」上、手指一碰到、或打開「快速改」面板時，先在背景把這一件讀起來，
+// 真的按「修改」時已經等了一部分（每次都是當下讀的最新資料；超過 25 秒沒用到就丟掉重讀）。
+// 同一時間只預讀一件；快速改存檔、修改存檔後會作廢。
+var editPrefetch_ = null; // { key, at, done, promise }
+var EDIT_PREFETCH_MAX_AGE_ = 25000;
+function editPrefetchStart_(key) {
+  if (!editAuth_ || editOpeningKey_ || editSavingKey_ || editCase_) return;
+  var now = Date.now();
+  if (editPrefetch_ && editPrefetch_.key === key && now - editPrefetch_.at < EDIT_PREFETCH_MAX_AGE_) return;
+  if (editPrefetch_ && !editPrefetch_.done && now - editPrefetch_.at < 15000) return; // 上一件還在讀，不重疊
+  var rec = { key: key, at: now, done: false };
+  rec.promise = runServer('editLoadCase', editAuth_.name, editAuth_.code, key);
+  rec.promise.then(function() { rec.done = true; }, function() { rec.done = true; });
+  editPrefetch_ = rec;
+}
+function editPrefetchTake_(key) {
+  var r = editPrefetch_; editPrefetch_ = null;
+  return (r && r.key === key && Date.now() - r.at < EDIT_PREFETCH_MAX_AGE_) ? r.promise : null;
+}
+function editPrefetchClear_() { editPrefetch_ = null; }
+
 function editOpenCase_(key, btn, onFail) {
   if (!editAuth_) { showToast('登入已經失效，請回首頁重新登入。', 'error'); return; }
   if (editOpeningKey_) return; // 已經在打開一件了
@@ -5830,7 +5858,9 @@ function editOpenCase_(key, btn, onFail) {
   editOpenBtnsSet_(key, '載入中…', true);
   if (btn) { btn.disabled = true; btn.textContent = '載入中…'; }
   var slowTimer_ = setTimeout(function() { editOpenBtnsSet_(key, '還在讀取，請稍等…', true); }, 6000);
-  Promise.all([runServer('editLoadCase', editAuth_.name, editAuth_.code, key), initReady_])
+  var pre_ = editPrefetchTake_(key);
+  var fresh_ = function() { return runServer('editLoadCase', editAuth_.name, editAuth_.code, key); };
+  Promise.all([pre_ ? pre_.catch(fresh_) : fresh_(), initReady_])
     .then(function(all) {
       var data = all[0];
       editResetForm_();
@@ -6271,6 +6301,7 @@ function submitEditCase_(fieldValues, photoUrls) {
   var oldName = c0 ? c0.caseName : '';
   var newName = String(fieldValues['案名'] || '').trim();
   editSavingKey_ = key;
+  editPrefetchClear_();
   submitBtn.disabled = true;
   submitBtn.textContent = '儲存中…';
   msgBox.style.display = 'none';
