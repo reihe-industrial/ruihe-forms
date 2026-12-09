@@ -5544,6 +5544,7 @@ function editRenderList_() {
       var btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'edit-btn'; btn.textContent = '修改'; btn.setAttribute('data-open-key', c.key);
       if (editOpeningKey_ === c.key) { btn.textContent = '載入中…'; btn.disabled = true; }
+      if (editSavingKey_ === c.key) { btn.textContent = '儲存中…'; btn.disabled = true; }
       btn.addEventListener('click', function() { editOpenCase_(c.key, btn); });
       var acts = document.createElement('div'); acts.className = 'row-actions';
       if (editIsMine_(c.agents)) acts.appendChild(editMatchBtn_('case', c.key));
@@ -5565,7 +5566,7 @@ function editRenderList_() {
         qbtn.addEventListener('click', function() {
           var open = row.querySelector('.quick-panel');
           if (open) { open.parentNode.removeChild(open); delete editQuickDraft_[c.key]; qbtn.textContent = '快速改'; return; }
-          editQuickDraft_[c.key] = { base: Object.assign({}, c.q), vals: {} };
+          editQuickDraft_[c.key] = { base: Object.assign({ '案名': c.caseName || '' }, c.q), vals: {} };
           row.appendChild(editQuickPanel_(c, row, qbtn)); qbtn.textContent = '收起';
         });
       }
@@ -5586,6 +5587,7 @@ function editRenderList_() {
 // ============================================================
 var editQuickDraft_ = {}; // 案件 key → { base: 打開時看到的值, vals: 這次改的值 }
 var EDIT_QUICK_SPEC_ = [
+  { label: '案名', kind: 'name', wide: true },
   { label: '案件狀態', kind: 'status' },
   { label: '狀態日期', kind: 'date', st: true },
   { label: '成交價', kind: 'text', st: true },
@@ -5593,7 +5595,10 @@ var EDIT_QUICK_SPEC_ = [
   { label: '使用狀態', kind: 'use' },
   { label: '總價', kind: 'text', hint: '只打數字會自動補單位' },
   { label: '單價', kind: 'text', hint: '只打數字會自動補單位' },
-  { label: '底價', kind: 'text', hint: '只打數字會自動補單位' },
+  { label: '底價(萬)', kind: 'text', hint: '數字，單位是萬' },
+  { label: '服務費', kind: 'text', hint: '買賣例：4%　租賃例：1個月' },
+  { label: '押金', kind: 'text', hint: '例：2個月' },
+  { label: '租期', kind: 'text', hint: '例：1年' },
   { label: '合約起始', kind: 'date' },
   { label: '合約到期', kind: 'date' },
   { label: '契約編號', kind: 'text' },
@@ -5624,6 +5629,8 @@ function editQuickPanel_(c, row, qbtn) {
       el = document.createElement('select');
       ['銷售中', '已下架', '已成交'].forEach(function(o) { var op = document.createElement('option'); op.value = o; op.textContent = o; el.appendChild(op); });
       el.value = val || '銷售中';
+    } else if (sp.kind === 'name') {
+      el = document.createElement('input'); el.type = 'text'; el.value = val; el.maxLength = 15; el.placeholder = '最多 15 字（改案名後，照片資料夾等約 1 分鐘內自動跟著改）';
     } else if (sp.kind === 'area') {
       el = document.createElement('textarea'); el.value = val;
     } else if (sp.kind === 'date' && (!val || editRocToIso_(val))) {
@@ -5664,12 +5671,16 @@ function editQuickPanel_(c, row, qbtn) {
 function editQuickSave_(c, panel, saveBtn) {
   var d = editQuickDraft_[c.key];
   if (!d || !editAuth_) return;
-  var changes = [];
+  var changes = [], newName = null;
   Object.keys(d.vals).forEach(function(l) {
     var nv = String(d.vals[l] == null ? '' : d.vals[l]), ov = String(d.base[l] == null ? '' : d.base[l]);
-    if (nv !== ov) changes.push({ type: c.typeTab, key: c.key, label: l, old: ov, value: nv });
+    if (nv === ov) return;
+    if (l === '案名') { newName = nv.trim(); return; }
+    changes.push({ type: c.typeTab, key: c.key, label: l, old: ov, value: nv });
   });
-  if (!changes.length) { showToast('沒有變更。', 'info'); return; }
+  if (newName !== null && !newName) { showToast('「案名」不能空白。', 'error'); return; }
+  if (newName !== null && newName.length > 15) { showToast('「案名」最多 15 個字，請縮短。', 'error'); return; }
+  if (!changes.length && newName === null) { showToast('沒有變更。', 'info'); return; }
   var stNow = (d.vals['案件狀態'] !== undefined ? d.vals['案件狀態'] : d.base['案件狀態']) || '銷售中';
   var dateNow = d.vals['狀態日期'] !== undefined ? d.vals['狀態日期'] : (d.base['狀態日期'] || '');
   if (stNow !== '銷售中' && !String(dateNow).trim()) { showToast('案件狀態是「' + stNow + '」，請填狀態日期。', 'error'); return; }
@@ -5677,7 +5688,22 @@ function editQuickSave_(c, panel, saveBtn) {
   var apply = function(res) {
     (res.applied || []).forEach(function(a) { c.q[a.label] = a.value; d.base[a.label] = a.value; delete d.vals[a.label]; });
   };
-  runServer('editQuickSave', editAuth_.name, editAuth_.code, changes)
+  var rename = function() {
+    if (newName === null) return Promise.resolve();
+    var go = function(force) {
+      return runServer('editQuickRename', editAuth_.name, editAuth_.code, c.key, c.typeTab, d.base['案名'] || '', newName, !!force).then(function(r) {
+        if (r && r.conflict) {
+          if (!confirm('「案名」在你打開之後被別人改成「' + r.now + '」（你要改成「' + newName + '」）。\n\n要用你的案名蓋過去嗎？\n（按「取消」就保留別人改的案名）')) {
+            c.caseName = r.now; d.base['案名'] = r.now; delete d.vals['案名']; return;
+          }
+          return go(true);
+        }
+        c.caseName = newName; d.base['案名'] = newName; delete d.vals['案名'];
+      });
+    };
+    return go(false);
+  };
+  (changes.length ? runServer('editQuickSave', editAuth_.name, editAuth_.code, changes) : Promise.resolve({ applied: [], skipped: [], conflicts: [] }))
     .then(function(res) {
       apply(res);
       var skipped = res.skipped || [];
@@ -5698,6 +5724,7 @@ function editQuickSave_(c, panel, saveBtn) {
       });
       return runServer('editQuickSave', editAuth_.name, editAuth_.code, again).then(function(r2) { apply(r2); return res; });
     })
+    .then(function() { return rename(); })
     .then(function() {
       c.status = c.q['案件狀態'] !== undefined ? c.q['案件狀態'] : c.status;
       if (c.q['合約到期'] !== undefined) c.expiry = c.q['合約到期'];
@@ -5797,6 +5824,8 @@ function editOpenBtnsSet_(key, text, disabled) {
 function editOpenCase_(key, btn, onFail) {
   if (!editAuth_) { showToast('登入已經失效，請回首頁重新登入。', 'error'); return; }
   if (editOpeningKey_) return; // 已經在打開一件了
+  if (editSavingKey_) { showToast('正在儲存上一件，請等它存好再打開別件。', 'error', true); return; }
+  if (!editCase_) editListScrollY_ = window.pageYOffset || 0; // 回到清單時停在原本的位置
   editOpeningKey_ = key;
   editOpenBtnsSet_(key, '載入中…', true);
   if (btn) { btn.disabled = true; btn.textContent = '載入中…'; }
@@ -6224,35 +6253,54 @@ function editBackToList_() {
   editCase_ = null;
   editResetForm_();
   editShow_('list');
+  window.scrollTo(0, editListScrollY_);
   editRefreshList_();
 }
 
+// 115/12/09 修改頁存檔：按「儲存」馬上回到案件清單（停在原本的位置），存檔在背景進行，不用盯著「儲存中…」等；
+// 清單那一件的按鈕顯示「儲存中…」，存好跳通知。存檔失敗會自動回到修改畫面，剛填的內容都還在，可以直接再按儲存。
+// 存檔進行中不能打開別件（共用同一個表單）；清單也不再等整份重新讀完才可以操作。
+var editSavingKey_ = '', editListScrollY_ = 0;
 function submitEditCase_(fieldValues, photoUrls) {
   var submitBtn = document.getElementById('submitBtn');
   var msgBox = document.getElementById('msgBox');
   if (!editAuth_ || !editCase_) { editShow_('login'); return; }
+  if (editSavingKey_) return;
+  var key = editCase_.key;
+  var c0 = editCases_.filter(function(c) { return c.key === key; })[0];
+  var oldName = c0 ? c0.caseName : '';
+  var newName = String(fieldValues['案名'] || '').trim();
+  editSavingKey_ = key;
   submitBtn.disabled = true;
   submitBtn.textContent = '儲存中…';
-  runServer('editSubmitCase', editAuth_.name, editAuth_.code, editCase_.key, currentType, fieldValues,
+  msgBox.style.display = 'none';
+  if (c0 && newName) c0.caseName = newName;
+  editShow_('list');
+  window.scrollTo(0, editListScrollY_);
+  editRenderList_();
+  showToast('儲存中…你可以先看清單，存好會通知你。', 'success', true);
+  runServer('editSubmitCase', editAuth_.name, editAuth_.code, key, currentType, fieldValues,
     collectDraft_(), photoUrls, editCase_.version, editCase_.legacy ? editCase_.baseline : null)
     .then(function(result) {
       // 115/11/10：資料當場存好；物件總表、業務個人表、照片整理在背景做，約 1 分鐘內更新
-      showToast((result.message || '已儲存修改') + (result.background ? '物件總表、照片約 1 分鐘內更新。' : ''), 'success');
+      showToast((result.message || '已儲存修改') + (result.background ? '物件總表、照片約 1 分鐘內更新。' : ''), 'success', true);
       editDirty_ = false;
       editCase_ = null;
       editResetForm_();
-      editShow_('list');
-      return editRefreshList_();
-    })
-    .catch(function(err) {
+      editSavingKey_ = '';
+      if (c0) delete c0.q; // 快速改的欄位值還是舊的，等下面重新讀完清單再顯示
+      editRenderList_();
+      submitBtn.disabled = false; submitBtn.textContent = submitBtnLabel_();
+      editRefreshList_();
+    }, function(err) {
+      editSavingKey_ = '';
+      if (c0) c0.caseName = oldName;
+      editShow_('form');
       msgBox.className = 'msg error';
       msgBox.textContent = '儲存失敗：' + err.message;
       msgBox.style.display = 'block';
-      showToast('儲存失敗：' + err.message, 'error');
-    })
-    .then(function() {
-      submitBtn.disabled = false;
-      submitBtn.textContent = submitBtnLabel_();
+      showToast('儲存失敗：' + err.message + '（剛填的內容還在，請再按儲存）', 'error');
+      submitBtn.disabled = false; submitBtn.textContent = submitBtnLabel_();
     });
 }
 
