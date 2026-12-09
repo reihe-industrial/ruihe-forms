@@ -5645,9 +5645,6 @@ function editOpenCase_(key, btn, onFail) {
   editOpenBtnsSet_(key, '載入中…', true);
   if (btn) { btn.disabled = true; btn.textContent = '載入中…'; }
   var slowTimer_ = setTimeout(function() { editOpenBtnsSet_(key, '還在讀取，請稍等…', true); }, 6000);
-  // 115/12/09 加快：照片清單跟案件資料同時讀（不再等案件資料讀完才開始，省下一次等待）
-  editPhotoPre_ = { key: key, p: runServer('editListPhotos', editAuth_.name, editAuth_.code, key) };
-  editPhotoPre_.p.catch(function() {});
   Promise.all([runServer('editLoadCase', editAuth_.name, editAuth_.code, key), initReady_])
     .then(function(all) {
       var data = all[0];
@@ -5717,7 +5714,7 @@ function editOpenCase_(key, btn, onFail) {
       document.getElementById('editBizInfo').style.whiteSpace = 'pre-line';
       document.getElementById('editBizInfo').textContent = bizText || '（沒有資料）';
 
-      setTimeout(function() { editLoadPhotos_(data.key); }, 0);
+      setTimeout(function() { editLoadPhotos_(data.key, data.photoFiles); }, 0); // 後端把照片清單一起回傳了就直接用，沒有才另外讀
 
       var tcEl = document.querySelector('#typeFields [data-label="轉讓證明書"]');
       editCase_ = { key: data.key, typeTab: data.typeTab, version: data.version, caseName: data.caseName, bizText: bizText,
@@ -5889,13 +5886,12 @@ function editRenderPhotoInfo_(count, loading) {
     : (count ? ('已上傳 ' + count + ' 個檔案，可以點「查看」或「刪除」。要加新的委託書、照片、物件資訊，在下面對應的區塊選檔案。') : '還沒有上傳檔案。要加委託書、照片、物件資訊，在下面對應的區塊選檔案。');
   info.style.display = '';
 }
-function editLoadPhotos_(key) {
+function editLoadPhotos_(key, preFiles) {
   var grid = document.getElementById('editPhotoGrid');
   grid.innerHTML = ''; grid.style.display = 'none';
   editRenderPhotoInfo_(0, true);
   var token = editPhotoToken_ = (editPhotoToken_ || 0) + 1; // 連續打開兩次時只用最後一次的結果（不然檔案會重複出現）
-  var pre = (editPhotoPre_ && editPhotoPre_.key === key) ? editPhotoPre_.p : null; editPhotoPre_ = null;
-  (pre || runServer('editListPhotos', editAuth_.name, editAuth_.code, key))
+  (preFiles ? Promise.resolve({ files: preFiles }) : runServer('editListPhotos', editAuth_.name, editAuth_.code, key))
     .then(function(res) {
       if (!editCase_ || editCase_.key !== key || token !== editPhotoToken_) return;
       var files = res.files || [];
