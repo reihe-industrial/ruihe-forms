@@ -97,7 +97,7 @@ if (KEY) $('backLink').href = 'detail.html?key=' + encodeURIComponent(KEY);
 
 var D = null;            // 案件資料 { key, type, fields, agents, extra, address }
 var X = { cb: {}, ed: {}, q: {} };   // 補填內容：cb 勾選、ed 文字、q 現況說明
-var PHOTOS = [], COMPS = null, COMPS_ERR = '', IMG_ZONE = '', IMG_FAC = '';
+var PHOTOS = [], COMPS = null, COMPS_ERR = '', IMG_ZONE = [], IMG_FAC = [], UPL_MSG = '';
 var dirty = false;
 
 function F(lb) { return D && D.fields[lb] ? D.fields[lb] : ''; }
@@ -284,10 +284,10 @@ function secComps() {
 }
 function secAttach() {
   function slot(id, title, cur) {
-    return '<div class="upl"><b>' + esc(title) + '</b><div class="pick noprint small">請選圖片檔（JPG／PNG）：<input type="file" accept="image/*" data-upl="' + id + '"></div>' + (cur ? '<img src="' + esc(cur) + '" alt="' + esc(title) + '">' : '<div class="small noprint">尚未上傳</div>') + '</div>';
+    return '<div class="upl"><b>' + esc(title) + '</b><div class="pick noprint small">請選圖片（JPG／PNG）或 PDF，可一次選多個：<input type="file" accept="image/*,application/pdf" multiple data-upl="' + id + '"> <a href="#" data-clr="' + id + '">清除</a></div>' + (cur.length ? cur.map(function(u) { return '<img src="' + esc(u) + '" alt="' + esc(title) + '">'; }).join('') : '<div class="small noprint">尚未上傳</div>') + '</div>';
   }
   return '<div class="sheet"><h2>附件</h2>' +
-    '<div class="noprint-note noprint">使用分區圖、重要環境設施位置圖請到各自的查詢網站截圖或下載後上傳（只在這次列印使用，不會存到系統）。環境設施：<a href="https://www.map8.zone/hbhousing_facility/index.php" target="_blank" rel="noopener">不動產重要設施查詢系統</a>；使用分區圖：台中市都市計畫圖資查詢。</div>' +
+    '<div class="noprint-note noprint">使用分區圖、重要環境設施位置圖請到各自的查詢網站截圖或下載報表後上傳，圖片或 PDF 都可以（PDF 每頁會轉成圖；只在這次列印使用，不會存到系統）。<span id="uplMsg" style="color:#b00">' + esc(UPL_MSG) + '</span>環境設施：<a href="https://www.map8.zone/hbhousing_facility/index.php" target="_blank" rel="noopener">不動產重要設施查詢系統</a>；使用分區圖：台中市都市計畫圖資查詢。</div>' +
     slot('zone', '使用分區圖', IMG_ZONE) + slot('fac', '重要環境設施位置參考圖（週邊 300 公尺）', IMG_FAC) + '</div>';
 }
 function render() {
@@ -317,12 +317,51 @@ document.addEventListener('input', function(e) {
 document.addEventListener('focusout', function(e) { // 付款比例改了要重算金額
   var t = e.target; if (t && t.getAttribute && /^pay\d$/.test(t.getAttribute('data-ed') || '')) { var y = window.scrollY; render(); window.scrollTo(0, y); }
 });
+function loadPdfJs_() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  var bases = ['lib/', 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/'], i = 0;
+  return new Promise(function(resolve, reject) {
+    (function next() {
+      if (i >= bases.length) { reject(new Error('無法載入 PDF 讀取元件')); return; }
+      var b = bases[i++], s = document.createElement('script');
+      s.src = b + 'pdf.min.js';
+      s.onload = function() { if (!window.pdfjsLib) { next(); return; } try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = b + 'pdf.worker.min.js'; } catch (e) {} resolve(window.pdfjsLib); };
+      s.onerror = function() { s.remove(); next(); };
+      document.head.appendChild(s);
+    })();
+  });
+}
+function fileToImages_(f) { // 圖片 → [dataURL]；PDF → 每頁一張 [dataURL]
+  if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+    return new Promise(function(res, rej) { var r = new FileReader(); r.onload = function() { res(r.result); }; r.onerror = function() { rej(new Error('讀取 ' + f.name + ' 失敗')); }; r.readAsArrayBuffer(f); })
+      .then(function(buf) { return loadPdfJs_().then(function(lib) { return lib.getDocument({ data: buf }).promise; }); })
+      .then(function(doc) {
+        var out = [], p = Promise.resolve();
+        for (var n = 1; n <= Math.min(doc.numPages, 10); n++) (function(n) {
+          p = p.then(function() { return doc.getPage(n); }).then(function(pg) {
+            var vp = pg.getViewport({ scale: 1.6 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+            return pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function() { out.push(c.toDataURL('image/jpeg', 0.85)); });
+          });
+        })(n);
+        return p.then(function() { return out; });
+      });
+  }
+  return new Promise(function(res, rej) { var r = new FileReader(); r.onload = function() { res([r.result]); }; r.onerror = function() { rej(new Error('讀取 ' + f.name + ' 失敗')); }; r.readAsDataURL(f); });
+}
+document.addEventListener('click', function(e) {
+  var t = e.target; if (!t || !t.getAttribute || !t.getAttribute('data-clr')) return; e.preventDefault();
+  if (t.getAttribute('data-clr') === 'zone') IMG_ZONE = []; else IMG_FAC = [];
+  var y = window.scrollY; render(); window.scrollTo(0, y);
+});
 document.addEventListener('change', function(e) {
   var t = e.target; if (!t || !t.getAttribute || !t.getAttribute('data-upl')) return;
-  var f = t.files && t.files[0]; if (!f) return;
-  var id = t.getAttribute('data-upl'), rd = new FileReader();
-  rd.onload = function() { if (id === 'zone') IMG_ZONE = rd.result; else IMG_FAC = rd.result; var y = window.scrollY; render(); window.scrollTo(0, y); };
-  rd.readAsDataURL(f);
+  var fs = Array.prototype.slice.call(t.files || []); if (!fs.length) return;
+  var id = t.getAttribute('data-upl'), p = Promise.resolve([]);
+  var m = document.getElementById('uplMsg'); if (m) m.textContent = '處理中…';
+  fs.forEach(function(f) { p = p.then(function(acc) { return fileToImages_(f).then(function(a) { return acc.concat(a); }); }); });
+  p.then(function(imgs) { UPL_MSG = ''; if (id === 'zone') IMG_ZONE = IMG_ZONE.concat(imgs); else IMG_FAC = IMG_FAC.concat(imgs); })
+    .catch(function(err) { UPL_MSG = '上傳失敗：' + err.message; })
+    .then(function() { var y = window.scrollY; render(); window.scrollTo(0, y); });
 });
 function setDirty(v) { dirty = v; $('stat').textContent = v ? '有尚未儲存的內容' : '已儲存'; }
 $('btnPrint').addEventListener('click', function() { window.print(); });
