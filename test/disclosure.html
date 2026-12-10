@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>不動產說明書｜瑞禾業務系統</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { --ink: #1c2b22; --muted: #66776c; --paper: #f3f1e9; --line: #cfd3c8; --brand: #2f6f4e; --brand-dark: #1e4a32; --danger: #a3352c; }
+  body { font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; background: var(--paper); margin: 0; padding: 0 0 60px; color: var(--ink); line-height: 1.55; font-size: 14px; }
+  .bar { position: sticky; top: 0; z-index: 20; background: #fff; border-bottom: 1px solid var(--line); padding: 8px 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .bar a { color: var(--brand-dark); font-weight: 700; text-decoration: none; margin-right: 6px; }
+  .bar .sp { flex: 1; }
+  .bar .stat { font-size: 13px; color: var(--muted); }
+  .btn { border: 1px solid var(--brand); background: var(--brand); color: #fff; border-radius: 8px; padding: 7px 14px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .btn.ghost { background: #fff; color: var(--brand-dark); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .hintbox { max-width: 794px; margin: 10px auto 0; font-size: 13px; color: var(--muted); padding: 0 6px; }
+  .sheet { width: 794px; min-height: 1123px; margin: 12px auto; background: #fff; border: 1px solid var(--line); padding: 44px 52px; position: relative; }
+  .sheet h1 { text-align: center; font-size: 34px; letter-spacing: 14px; margin: 70px 0 30px; }
+  .sheet h2 { font-size: 20px; margin: 0 0 12px; text-align: center; letter-spacing: 4px; }
+  .sheet h3 { font-size: 15px; margin: 16px 0 6px; padding-left: 8px; border-left: 4px solid var(--brand); }
+  .center { text-align: center; }
+  .cover-name { text-align: center; font-size: 20px; font-weight: 700; margin: 6px 0; }
+  .cover-addr { text-align: center; font-size: 17px; margin: 14px 0; }
+  .cover-note { font-size: 13px; text-align: center; margin: 30px 0 14px; color: #333; }
+  .cover-co { text-align: center; font-size: 22px; font-weight: 700; margin-top: 90px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border: 1px solid #888; padding: 4px 6px; vertical-align: top; }
+  th { background: #f0f2ec; }
+  .kv td:first-child { width: 120px; background: #f7f8f4; font-weight: 700; }
+  .cb { cursor: pointer; user-select: none; font-size: 15px; }
+  .cb.on { color: #000; }
+  .opt { margin-right: 10px; white-space: nowrap; }
+  .ed { border-bottom: 1px dashed #999; min-width: 40px; display: inline-block; padding: 0 3px; outline: none; }
+  .ed:focus { background: #fffbe0; }
+  .block { white-space: pre-wrap; }
+  .small { font-size: 12px; color: #444; }
+  .sign td { height: 62px; text-align: center; }
+  .photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .photos .ph { border: 1px solid #aaa; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #fafafa; color: #999; }
+  .photos img { width: 100%; height: 100%; object-fit: cover; }
+  .upl { border: 1px dashed #999; padding: 10px; margin: 8px 0; }
+  .upl img { max-width: 100%; display: block; margin-top: 8px; }
+  .qn { width: 100%; border: 0; border-bottom: 1px dashed #aaa; font: inherit; font-size: 12px; background: transparent; }
+  .err { color: var(--danger); }
+  .noprint-note { background: #fff8e1; border: 1px solid #ecd58a; padding: 6px 10px; border-radius: 8px; margin-bottom: 8px; font-size: 13px; }
+  @media print {
+    body { background: #fff; }
+    .bar, .hintbox, .noprint, .upl .pick { display: none !important; }
+    .sheet { width: auto; min-height: 0; margin: 0; border: 0; padding: 12mm 14mm; page-break-after: always; box-shadow: none; }
+    .sheet:last-child { page-break-after: auto; }
+    .ed { border-bottom: 0; }
+    .ed:empty { border-bottom: 1px solid #555; }
+    .qn { border-bottom: 0; }
+    .qn::placeholder { color: transparent; }
+    @page { size: A4; margin: 6mm; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <a href="detail.html" id="backLink">← 回物件內容</a>
+  <button type="button" class="btn" id="btnPrint">列印／存成 PDF</button>
+  <button type="button" class="btn ghost" id="btnSave">儲存補填內容</button>
+  <button type="button" class="btn ghost" id="btnComps">重新查實價登錄</button>
+  <span class="sp"></span>
+  <span class="stat" id="stat">讀取中…</span>
+</div>
+<div class="hintbox">灰色虛線底線、方框可以直接點選或輸入；改完按「儲存補填內容」。「列印／存成 PDF」時，工具列和這行字不會印出來。標的物現況 49 題要由業務依委託人說明勾選。</div>
+<div id="root"><div class="hintbox">讀取中…</div></div>
+
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycbx8cp8ArkFb4RXXom9UCR2cAqc8MdU6AZlBznwkSx34tQoYR2xEH0I1oJzouip-fyJJQw/exec';
+// 公司、經紀人設定（要改這裡）。showHbText：是否放「住商不動產加盟店…」那段聲明（目前只寫瑞禾，所以是 false）
+var DISC_CFG = { company: '瑞禾不動產經紀股份有限公司', store: '', broker: '張維純', showHbText: false };
+
+function $(id) { return document.getElementById(id); }
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function runServer(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) }).then(function(r) { return r.json(); }).then(function(res) {
+    if (!res.ok) { var e = new Error(res.message || '系統發生錯誤'); throw e; }
+    return res.result;
+  });
+}
+function loginGet_() {
+  try { var o = JSON.parse(localStorage.getItem('ruihe_login_v1') || 'null'); return o && o.name && o.code ? o : null; } catch (e) { return null; }
+}
+var params = new URLSearchParams(location.search);
+var KEY = params.get('key') || '';
+var auth = loginGet_();
+if (!auth) { location.replace('index.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search)); }
+if (KEY) $('backLink').href = 'detail.html?key=' + encodeURIComponent(KEY);
+
+var D = null;            // 案件資料 { key, type, fields, agents, extra, address }
+var X = { cb: {}, ed: {}, q: {} };   // 補填內容：cb 勾選、ed 文字、q 現況說明
+var PHOTOS = [], COMPS = null, COMPS_ERR = '', IMG_ZONE = '', IMG_FAC = '';
+var dirty = false;
+
+function F(lb) { return D && D.fields[lb] ? D.fields[lb] : ''; }
+function num(v) { var m = String(v == null ? '' : v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; }
+function toWan(text) {
+  var t = String(text == null ? '' : text).replace(/[,\s]/g, '');
+  var yi = t.match(/(\d+(?:\.\d+)?)億(?:(\d+(?:\.\d+)?)萬)?/);
+  if (yi) return parseFloat(yi[1]) * 10000 + (yi[2] ? parseFloat(yi[2]) : 0);
+  var n = num(t); if (n === null) return null;
+  if (/元/.test(t) && !/萬/.test(t)) return n / 10000;
+  return n;
+}
+var DIG = ['零', '壹', '貳', '參', '肆', '伍', '陸', '柒', '捌', '玖'];
+function cnMoney(wan) { // 萬元數 → 國字金額（壹億貳仟萬元整）
+  if (wan == null || !isFinite(wan)) return '';
+  var yuan = Math.round(wan * 10000);
+  if (yuan <= 0) return '';
+  var unit = ['', '拾', '佰', '仟'], big = ['', '萬', '億', '兆'];
+  var s = '', g = 0, n = yuan;
+  while (n > 0) {
+    var part = n % 10000, str = '';
+    for (var i = 0; i < 4; i++) { var d = Math.floor(part / Math.pow(10, i)) % 10; if (d) str = DIG[d] + unit[i] + str; else if (str && str.charAt(0) !== '零') str = '零' + str; }
+    str = str.replace(/零+$/, '');
+    if (str) s = str + big[g] + s; else if (s && s.charAt(0) !== '零') s = '零' + s;
+    n = Math.floor(n / 10000); g++;
+  }
+  return '新台幣 ' + s + '元整';
+}
+
+// ---------------- 勾選與輸入（存在 X） ----------------
+function isOn(id, def) { return X.cb[id] !== undefined ? !!X.cb[id] : !!def; }
+function cb(id, label, def) { var on = isOn(id, def); return '<span class="opt"><span class="cb' + (on ? ' on' : '') + '" data-cb="' + esc(id) + '" data-def="' + (def ? 1 : 0) + '">' + (on ? '■' : '□') + '</span>' + esc(label) + '</span>'; }
+function ed(id, def, minw) { var v = X.ed[id] !== undefined ? X.ed[id] : (def || ''); return '<span class="ed" contenteditable="true" data-ed="' + esc(id) + '"' + (minw ? ' style="min-width:' + minw + 'px"' : '') + '>' + esc(v) + '</span>'; }
+function edv(id, def) { return X.ed[id] !== undefined ? X.ed[id] : (def || ''); }
+
+// ---------------- 各區塊 ----------------
+function secCover() {
+  var no = F('契約編號'), name = F('案名'), addr = D.address || F('案件坐落');
+  return '<div class="sheet"><h1>不 動 產 說 明 書</h1>' +
+    '<div class="cover-name">' + esc(no) + ' ' + esc(name) + '</div><div class="cover-name">' + esc(D.type) + '</div>' +
+    '<div class="cover-addr">物件名稱﹝地址﹞：' + esc(addr) + '</div>' +
+    '<div class="cover-note">本不動產說明書有效期限與委託銷售契約書之<br>委託期限相同，但委託人延長期限不在此限。<br>本不動產說明書應加蓋經紀人之騎縫章。</div>' +
+    '<div class="cover-co">' + esc(DISC_CFG.company) + '</div></div>';
+}
+function secNotice() {
+  return '<div class="sheet"><h2>重要事項說明</h2>' +
+    '<p>一　本不動產說明書有效期限與委託銷售契約書之委託期限相同，但委託人延長期限，不在此限。</p>' +
+    '<p>二　本不動產說明書提供銷售說明應加蓋經紀人騎縫章。</p>' +
+    '<p>三　本不動產說明書內容，悉依據製作當時 ' + ed('landOffice', '', 120) + ' 地政事務所核發之資料為據，若有變更，則以實際變動後之資料為準。</p>' +
+    '<p>四　本不動產說明書僅提供銷售說明，不得作為其他用途。</p>' +
+    '<p>五　本不動產說明書為不動產買賣契約書之一部分，並於簽約時，交付買賣雙方。</p>' +
+    '<h3>【所有權人（賣方）聲明】</h3>' +
+    '<p>本人已確認本不動產說明書，悉依本人所提供之資料製作無誤，對於本不動產說明書之內容並已明確瞭解。</p>' +
+    '<p style="margin-top:36px">所有權人（賣方）：______________________（簽章）　日期：__________</p></div>';
+}
+function secIndex() {
+  var hb = DISC_CFG.showHbText ? '<p class="small">住商不動產加盟店為合法成立之不動產經紀業，已繳足營業保證金及完成經紀人備查。住商總部為經濟部評定之優良加盟總部。加盟店與加盟總部為不同之法人，財務與法律責任各自獨立。加盟店與加盟總部均以提供滿意服務為宗旨。</p>' : '';
+  var rows = ''; for (var i = 0; i < 6; i++) rows += '<tr><td>購屋人</td><td></td><td>解說人</td><td></td><td>年　月　日</td></tr>';
+  return '<div class="sheet"><table class="kv"><tr><td>物件編號</td><td>' + esc(F('契約編號')) + '</td></tr><tr><td>案名</td><td>' + esc(F('案名')) + '</td></tr>' +
+    '<tr><td>製作單位</td><td>' + esc(DISC_CFG.company) + esc(DISC_CFG.store) + '</td></tr>' +
+    '<tr><td>內　容</td><td>產權調查篇<br>物件開發管制篇<br>稅務及重要條件篇<br>物件外觀或室內圖像</td></tr>' +
+    '<tr><td>附　件</td><td>土地謄本、建物謄本、鄰近成交行情、地籍圖、房地產標的物現況、建物測量成果圖、重要設施位置圖</td></tr></table>' +
+    '<h3>簽章</h3><table class="sign"><tr><th>製作單位</th><th>店長</th><th>經紀營業員</th><th>不動產經紀人簽章</th></tr>' +
+    '<tr><td>' + esc(DISC_CFG.company) + '</td><td></td><td></td><td>' + esc(DISC_CFG.broker) + '</td></tr></table>' + hb +
+    '<h3>【購屋人聲明】購屋人業經解說人詳細解說本不動產說明書，並已確實瞭解其內容無誤</h3><table class="sign">' + rows + '</table>' +
+    '<p style="margin-top:14px">買方確認簽章：______________________</p></div>';
+}
+function secOwner() {
+  var addr = D.address || F('案件坐落');
+  var land = '<table class="kv"><tr><td>地籍坐落</td><td>' + esc(F('地段+地號') || F('地段')) + '</td></tr>' +
+    '<tr><td>面積</td><td>土地面積 ' + esc(F('土地面積(m²)') || '') + (F('土地面積(m²)') ? ' ㎡' : '') + (F('土地面積(坪)') ? '（約 ' + esc(F('土地面積(坪)')) + ' 坪）' : '') + '</td></tr>' +
+    '<tr><td>權利範圍</td><td>' + esc(F('產權範圍') || '') + (F('持分比例') ? '　持分比例 ' + esc(F('持分比例')) : '') + '</td></tr>' +
+    '<tr><td>所有權人及持分</td><td class="block">' + esc(F('所有權人及持分')) + '</td></tr>' +
+    '<tr><td>他項權利</td><td class="block">' + esc(F('他項權利') || '（無或未填）') + '</td></tr>' +
+    '<tr><td>其他事項</td><td>詳如附件－土地登記謄本</td></tr></table>';
+  var bld = '';
+  if (D.type !== '土地') bld = '<h3>■建物標示</h3><table class="kv"><tr><td>基地坐落</td><td>' + esc(addr) + '</td></tr>' +
+    '<tr><td>建號</td><td>' + esc(F('地段+建號') || '') + '</td></tr>' +
+    '<tr><td>面積</td><td>主建物 ' + esc(F('主建物面積(m²)')) + ' ㎡（' + esc(F('主建物面積(坪)')) + ' 坪）；附屬建物 ' + esc(F('附屬建物面積(m²)') || '0') + ' ㎡；共同使用 ' + esc(F('共同使用面積(m²)') || '0') + ' ㎡</td></tr>' +
+    '<tr><td>建築完成日</td><td>' + esc(F('建築完成日')) + '</td></tr>' +
+    '<tr><td>建物類別／用途</td><td>' + esc(F('建物類別')) + (F('主要用途') ? '　' + esc(F('主要用途')) : '') + '</td></tr>' +
+    '<tr><td>主要建材</td><td>' + esc(F('主要建材')) + '</td></tr>' +
+    '<tr><td>其他事項</td><td>詳如建物登記謄本</td></tr></table>' +
+    '<p class="small">※ 多筆地號、多個建號的逐筆明細，請依附件謄本核對或在下方補充。</p>';
+  return '<div class="sheet"><h2>產權調查篇</h2><div class="small">物件編號：' + esc(F('契約編號')) + '</div><h3>■土地標示</h3>' + land + bld +
+    '<h3>補充（逐筆地號、建號明細）</h3><div class="ed block" contenteditable="true" data-ed="deedExtra" style="display:block;min-height:60px;border:1px dashed #bbb">' + esc(edv('deedExtra', '')) + '</div></div>';
+}
+function hasTxt(s, re) { return re.test(String(s || '')); }
+function secControl() {
+  var share = F('產權範圍'), whole = !share || /全部|單獨|全筆/.test(share);
+  var enc = F('他項權利'), mort = /抵押權/.test(enc), mortMax = /最高限額/.test(enc);
+  var zone = F('使用分區'), plan = F('都市或非都市計畫');
+  var urban = /都市/.test(plan) && !/非都市/.test(plan);
+  function rights(p) {
+    return '<div>1. 所有權為 ' + cb(p + 'own1', '單獨所有', whole) + cb(p + 'own2', '持分共有', !whole && !!share) + cb(p + 'own3', '其他', false) + '</div>' +
+      '<div>2. 他項權利為 ' + cb(p + 'enc1', '抵押權', mort && !mortMax) + cb(p + 'enc2', '地上權', false) + cb(p + 'enc3', '最高限額抵押權', mortMax) + cb(p + 'enc4', '其他', false) + '</div>' +
+      '<div>3. 是否有限制登記之登記？ ' + cb(p + 'lim1', '是', false) + cb(p + 'lim2', '否', false) + '</div>' +
+      '<div>4. 是否有信託之情形？ ' + cb(p + 'tru1', '是', false) + cb(p + 'tru2', '否', false) + '</div>' +
+      '<div>5. 是否有依民法第826條之1或民事訴訟法第254條之規定為登記？ ' + cb(p + 'civ1', '是', false) + cb(p + 'civ2', '否', false) + '</div>';
+  }
+  var bldPart = D.type === '土地' ? '' : '<h3>■建築改良物區（成屋）</h3><div>建物權利種類及其登記狀態</div>' + rights('b_') +
+    '<div>建物型態　' + cb('bt1', '工廠', D.type === '廠房') + cb('bt2', '廠辦', false) + cb('bt3', '農舍', false) + cb('bt4', '倉庫', false) + cb('bt5', '其他', false) + '　格局：' + ed('layout', F('物件格局'), 120) + '</div>' +
+    '<div>是否有自行增建、加建等情事？ ' + cb('ext1', '是', false) + cb('ext2', '否', false) + '　內容：' + ed('extNote', '', 160) + '</div>';
+  return '<div class="sheet"><h2>物件開發管制篇</h2><h3>■基地</h3><div>交易權利種類及登記狀態</div>' + rights('l_') +
+    '<div style="margin-top:8px"><b>使用管制項目</b></div>' +
+    '<div>1. 使用分區或編定　' + cb('urb', '都市土地', urban) + cb('zn1', '住宅區', /住宅/.test(zone)) + cb('zn2', '商業區', /商業/.test(zone)) + cb('zn3', '工業區', /工業/.test(zone)) + cb('zn4', '其他', false) + '</div>' +
+    '<div>　　' + cb('nurb', '非都市土地', !urban && !!plan) + '　' + ed('zoneName', !urban ? zone : '', 60) + ' 區　' + ed('useName', '', 60) + ' 用地（以土地登記謄本記載為準）</div>' +
+    '<div>2. 法定建蔽率：' + ed('bcr', F('建蔽率'), 40) + ' %，法定容積率：' + ed('far', F('容積率'), 40) + ' %</div>' +
+    '<div>3. 開發方式限制？ ' + cb('dev1', '無', false) + cb('dev2', '有', false) + '　限制內容：' + ed('devNote', '', 160) + '</div>' + bldPart + '</div>';
+}
+function secTax() {
+  var wan = toWan(F('總價')), total = wan != null ? wan : null;
+  var pays = [['第一期（簽約款）', 10], ['第二期（備證用印款）', 10], ['第三期（完稅款）', 10], ['第四期（尾款）', 70]];
+  var prow = pays.map(function(p, i) {
+    var pct = parseFloat(edv('pay' + i, String(p[1]))) || 0;
+    var amt = total != null ? cnMoney(total * pct / 100) : '';
+    return '<div>' + esc(p[0]) + '　' + esc(amt) + '（約總價 ' + ed('pay' + i, String(p[1]), 30) + ' %）</div>';
+  }).join('');
+  var starEd = function(id) { return ed(id, '', 70); };
+  return '<div class="sheet"><h2>稅務及重要條件篇</h2><h3>壹、重要交易條件說明</h3>' +
+    '<div>交易種類：' + cb('dt1', '買賣', true) + cb('dt2', '互易', false) + '</div>' +
+    '<div>委託總價：' + (total != null ? esc(cnMoney(total)) : esc(F('總價'))) + '　<span class="small">（系統資料：' + esc(F('總價')) + (F('車位價格') ? '；車位：' + esc(F('車位價格')) : '') + '）</span></div>' +
+    '<div>付款方式：</div>' + prow +
+    '<h3>貳、應納稅費項目、規費項目及負擔方式</h3>' +
+    '<div>一、稅費項目（相關稅額應由稅捐單位核定）：契稅預估為 ' + starEd('t1') + ' 元、房屋稅預估為 ' + starEd('t2') + ' 元、印花稅預估為 ' + starEd('t3') + ' 元、其他費用預估為 ' + starEd('t4') + ' 元。</div>' +
+    '<div>二、規費項目（相關費用應由地政士及委託人提供相關單據後核定）：登記規費預估為 ' + starEd('t5') + ' 元、公證費預估為 ' + starEd('t6') + ' 元。</div>' +
+    '<div>三、其他費用：所有權移轉代辦費用預估為 ' + starEd('t7') + ' 元、水費 ' + starEd('t8') + ' 元、電費 ' + starEd('t9') + ' 元、瓦斯費 ' + starEd('t10') + ' 元、管理費 ' + starEd('t11') + ' 元、電話費 ' + starEd('t12') + ' 元、其他 ' + starEd('t13') + ' 元。</div>' +
+    '<div>四、負擔方式：由買賣雙方另以契約約定，無約定則依一般不動產交易慣例負擔。</div>' +
+    '<div>土地增值稅（此稅額為推估之金額，正確稅額仍應依稅捐機關核發之稅單為準）：一般：新台幣 ' + ed('lvt1', '', 90) + ' 元整　自用：新台幣 ' + ed('lvt2', '', 90) + ' 元整</div>' +
+    '<div>參、他項權利及限制登記之處理方式？ ' + cb('hd1', '由賣方塗銷', false) + cb('hd2', '其他', false) + '　' + ed('hdNote', '', 120) + '</div>' +
+    '<div>肆、是否有解約、違約之處罰？ ' + cb('pn1', '是，依相關契約記載', false) + cb('pn2', '否', false) + '</div>' +
+    '<div>伍、其他交易事項：' + ed('otherDeal', '', 300) + '</div>' +
+    '<div class="small" style="margin-top:8px">委託期間：' + esc(F('合約起始')) + ' ～ ' + esc(F('合約到期')) + '</div></div>';
+}
+var Q = [
+  ['基地使用現況', '共有之基地是否有分管協議？（指對共有部分之使用、管理是否有約定）'],
+  ['', '基地上有無供公眾通行之私有道路？（指道路、現有巷道、人行道及沿道路邊綠帶等）'],
+  ['', '有無界址糾紛情形？'], ['', '基地對外道路是否可通行？'], ['', '是否有出租或出借？'],
+  ['建物管理現況', '建物（主建物、附屬建物）是否為共有？'], ['', '建物是否占用他人土地？（依測量成果圖或建物登記謄本等相關文件記載）'], ['', '建物是否有被他人占用？'],
+  ['', '電梯設備是否張貼有效合格認證標章？（無電梯勿選）'], ['', '是否有消防設施？（滅火器、室內消防栓、自動灑水、緊急廣播、瓦斯漏氣火警自動警報設備…）'],
+  ['', '是否有無障礙設施？（無障礙通路、無障礙樓梯、昇降設備…）'], ['', '是否有違建、改建、增建或禁建之情事？（含是否施作夾層、是否受主管機關查報列管）'],
+  ['', '所有權持有期間是否有居住？'], ['', '是否有出租或出借？（租金、租期、是否辦理公證）'], ['', '是否設有營利事業登記？'], ['', '是否有積欠應繳交之費用？（水、電、瓦斯、管理費、使用費、清潔費…）'],
+  ['', '目前作住宅使用之建物是否位屬工業區或不得作住宅使用之商業區或其他分區？'], ['', '是否有獎勵容積之開放空間提供公共使用情形？'], ['', '使用執照是否有備註之注意事項？'],
+  ['水電瓦斯供應現況', '本建物是否有水源供應？（自來水、地下水）'], ['', '本建物是否有電源供應？（獨立電表）'], ['', '本建物是否有瓦斯供應？（桶裝、天然瓦斯）'],
+  ['', '水管、馬桶及各項排水設施是否可正常使用？'], ['', '水電管線於產權持有期間是否更新？'],
+  ['集合住宅或區分所有建物', '是否有公寓大廈管理組織？'], ['', '是否有住戶規約？規約是否有各項設施使用手冊？'], ['', '規約內是否有約定專用或約定共用之部分？是否有未記載於規約之約定？'],
+  ['', '本標的使用專有部分是否有限制？（如專有之騎樓須開放使用）'], ['', '是否需繳交管理費？是否需繳交使用費？（金額以管委會公告為準）'], ['', '是否有社區公共基金？'], ['', '是否有所有權人尚未付費之公共設施重大修繕決議？'],
+  ['建物瑕疵情形', '是否有施作過混凝土中水溶性氯離子含量（海砂屋）檢測？本標的房屋鋼筋是否裸露？'], ['', '是否有施作過輻射檢測？'], ['', '本建物是否有傾斜之情形？'], ['', '現況是否有滲漏水之情形？（請說明位置）'],
+  ['', '本標的是否曾有白蟻蟲害之情形？'], ['', '是否曾因火災及其他天然災害或人為破壞，造成建築物損害及其修繕情形？'], ['', '目前是否因地震被建管單位公告列為危險建築？'], ['', '本標的樑、柱部分是否有顯見間隙裂痕？'],
+  ['其他重要事項', '本標的是否曾發生兇殺、自殺、一氧化碳中毒或其他非自然死亡之情形？'], ['', '是否為直轄市或縣（市）政府列管之山坡地住宅社區？'], ['', '是否已辦理地籍圖重測？'], ['', '是否有被公告徵收？'],
+  ['', '本標的是否有依法設置之中繼幫浦機械室或水箱？（若有，請敘明所在樓層）'], ['', '本標的樓頂平臺是否有依法設置之行動電話基地台設施？'],
+  ['重要設施', '重要環境設施（距離標的物約300m以內）：請於說明欄寫明（市場、學校、加油站、變電所、高壓電塔、殯葬設施等）'],
+  ['', '附隨買賣設備／附贈買賣設備（冷氣、窗簾、熱水器、排油煙機、流理台、瓦斯爐…）請於說明欄寫明'],
+  ['新增', '是否設置太陽能光電發電設備？'], ['', '是否取得建築能效標示？（等級、核發日期、證書效期）']
+];
+function secStatus() {
+  var grp = '', rows = Q.map(function(q, i) {
+    var n = i + 1;
+    var head = q[0] ? '<tr><td colspan="4" style="background:#eef1ea;font-weight:700">' + esc(q[0]) + '</td></tr>' : '';
+    var note = X.q['q' + n] !== undefined ? X.q['q' + n] : '';
+    return head + '<tr><td style="width:26px;text-align:center">' + n + '</td><td>' + esc(q[1]) + '</td><td style="width:92px;white-space:nowrap">' + cb('q' + n + 'y', '是', false) + cb('q' + n + 'n', '否', false) +
+      '</td><td style="width:210px"><input class="qn" data-q="q' + n + '" value="' + esc(note) + '" placeholder="委託人說明"></td></tr>';
+  }).join('');
+  return '<div class="sheet"><h2>標的物現況</h2><div class="small">﹝地址﹞' + esc(D.address || F('案件坐落')) + '　（由業務依委託人說明勾選；經紀人員差異補充說明請手寫或於說明欄補充）</div>' +
+    '<table style="margin-top:8px"><tr><th>#</th><th>內容</th><th>是否</th><th>委託人說明</th></tr>' + rows + '</table></div>';
+}
+function secPhotos() {
+  var cells = '';
+  for (var i = 0; i < 6; i++) cells += '<div class="ph">' + (PHOTOS[i] ? '<img src="' + esc(PHOTOS[i]) + '" alt="">' : '照片' + (i + 1)) + '</div>';
+  return '<div class="sheet"><h2>物件外觀或室內圖像</h2><div class="photos">' + cells + '</div>' +
+    '<div class="small noprint" style="margin-top:6px">照片取自物件上傳的照片（前 6 張，縮圖）。</div></div>';
+}
+function secComps() {
+  var body;
+  if (COMPS_ERR) body = '<div class="err">實價登錄讀取失敗：' + esc(COMPS_ERR) + '</div>';
+  else if (!COMPS) body = '<div class="small">實價登錄查詢中…（第一次要先下載資料，約需 1～2 分鐘）</div>';
+  else if (!COMPS.rows.length) body = '<div>該條件查無相關資料（' + esc(COMPS.district || '') + ' ' + esc(COMPS.road || '') + '）</div>';
+  else body = '<table><tr><th>成交年月</th><th>房屋型式</th><th>地址</th><th>成交總價</th><th>建坪</th><th>地坪</th><th>單價</th><th>樓層</th><th>格局</th><th>屋齡</th><th>車位</th></tr>' +
+    COMPS.rows.map(function(r) { return '<tr><td>' + esc(r.date) + '</td><td>' + esc(r.kind) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.total) + '</td><td>' + esc(r.bld) + '</td><td>' + esc(r.land) + '</td><td>' + esc(r.unit) + '</td><td>' + esc(r.floor) + '</td><td>' + esc(r.layout) + '</td><td>' + esc(r.age) + '</td><td>' + esc(r.parking) + '</td></tr>'; }).join('') + '</table>' +
+    '<div class="small" style="margin-top:6px">查詢範圍：' + esc(COMPS.district || '') + (COMPS.road ? ' ' + esc(COMPS.road) : '') + '，' + esc(COMPS.seasons || '') + '；共 ' + esc(COMPS.totalFound) + ' 筆，列出最近 ' + COMPS.rows.length + ' 筆。</div>';
+  return '<div class="sheet"><h2>鄰近成交行情</h2>' +
+    '<p class="small">＊本表提供內政部公告之實價登錄部分成交行情資料，僅供參考。各物件成交價因物件特性（裝潢、屋齡、格局、景觀、交通、景氣波動及客戶意願等）而有差異。＊每坪單價以【成交總價／建物坪數】計算（土地依地坪），農舍、車位、廠房、透天、別墅不顯示單價。</p>' + body + '</div>';
+}
+function secAttach() {
+  function slot(id, title, cur) {
+    return '<div class="upl"><b>' + esc(title) + '</b><div class="pick noprint small">請選圖片檔（JPG／PNG）：<input type="file" accept="image/*" data-upl="' + id + '"></div>' + (cur ? '<img src="' + esc(cur) + '" alt="' + esc(title) + '">' : '<div class="small noprint">尚未上傳</div>') + '</div>';
+  }
+  return '<div class="sheet"><h2>附件</h2>' +
+    '<div class="noprint-note noprint">使用分區圖、重要環境設施位置圖請到各自的查詢網站截圖或下載後上傳（只在這次列印使用，不會存到系統）。環境設施：<a href="https://www.map8.zone/hbhousing_facility/index.php" target="_blank" rel="noopener">不動產重要設施查詢系統</a>；使用分區圖：台中市都市計畫圖資查詢。</div>' +
+    slot('zone', '使用分區圖', IMG_ZONE) + slot('fac', '重要環境設施位置參考圖（週邊 300 公尺）', IMG_FAC) + '</div>';
+}
+function render() {
+  $('root').innerHTML = secCover() + secNotice() + secIndex() + secOwner() + secControl() + secTax() + secStatus() + secPhotos() + secComps() + secAttach();
+}
+
+// ---------------- 互動 ----------------
+document.addEventListener('click', function(e) {
+  var t = e.target;
+  if (t && t.getAttribute && t.getAttribute('data-cb')) {
+    var id = t.getAttribute('data-cb'), def = t.getAttribute('data-def') === '1';
+    var cur = isOn(id, def);
+    X.cb[id] = !cur;
+    // 「是／否」成對的題目：選一邊就取消另一邊
+    var m = id.match(/^(q\d+)([yn])$/);
+    if (m && !cur) X.cb[m[1] + (m[2] === 'y' ? 'n' : 'y')] = false;
+    t.className = 'cb' + (!cur ? ' on' : ''); t.textContent = !cur ? '■' : '□';
+    if (m && !cur) { var o = document.querySelector('[data-cb="' + m[1] + (m[2] === 'y' ? 'n' : 'y') + '"]'); if (o) { o.className = 'cb'; o.textContent = '□'; } }
+    setDirty(true);
+  }
+});
+document.addEventListener('input', function(e) {
+  var t = e.target; if (!t || !t.getAttribute) return;
+  if (t.getAttribute('data-ed')) { X.ed[t.getAttribute('data-ed')] = t.textContent; setDirty(true); }
+  else if (t.getAttribute('data-q')) { X.q[t.getAttribute('data-q')] = t.value; setDirty(true); }
+});
+document.addEventListener('focusout', function(e) { // 付款比例改了要重算金額
+  var t = e.target; if (t && t.getAttribute && /^pay\d$/.test(t.getAttribute('data-ed') || '')) { var y = window.scrollY; render(); window.scrollTo(0, y); }
+});
+document.addEventListener('change', function(e) {
+  var t = e.target; if (!t || !t.getAttribute || !t.getAttribute('data-upl')) return;
+  var f = t.files && t.files[0]; if (!f) return;
+  var id = t.getAttribute('data-upl'), rd = new FileReader();
+  rd.onload = function() { if (id === 'zone') IMG_ZONE = rd.result; else IMG_FAC = rd.result; var y = window.scrollY; render(); window.scrollTo(0, y); };
+  rd.readAsDataURL(f);
+});
+function setDirty(v) { dirty = v; $('stat').textContent = v ? '有尚未儲存的內容' : '已儲存'; }
+$('btnPrint').addEventListener('click', function() { window.print(); });
+$('btnSave').addEventListener('click', function() {
+  var b = $('btnSave'); b.disabled = true; b.textContent = '儲存中…';
+  runServer('disclosureSaveExtra', auth.name, auth.code, KEY, X).then(function() { setDirty(false); $('stat').textContent = '已儲存'; })
+    .catch(function(err) { $('stat').textContent = '儲存失敗：' + err.message; })
+    .then(function() { b.disabled = false; b.textContent = '儲存補填內容'; });
+});
+window.addEventListener('beforeunload', function(e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+function loadComps(n) {
+  COMPS_ERR = ''; if (!n) COMPS = null;
+  runServer('disclosureComps', auth.name, auth.code, KEY).then(function(r) {
+    if (r && r.needMore) { if ((n || 0) < 8) { $('stat').textContent = '下載實價登錄資料中…（' + ((n || 0) + 1) + '）'; loadComps((n || 0) + 1); } else { COMPS_ERR = '資料下載太久，請稍後按「重新查實價登錄」再試'; render(); } return; }
+    COMPS = r; $('stat').textContent = dirty ? '有尚未儲存的內容' : '已讀取'; var y = window.scrollY; render(); window.scrollTo(0, y);
+  }).catch(function(err) { COMPS_ERR = err.message || '連不上系統'; var y = window.scrollY; render(); window.scrollTo(0, y); });
+}
+$('btnComps').addEventListener('click', function() { loadComps(0); var y = window.scrollY; render(); window.scrollTo(0, y); });
+
+(function init() {
+  if (!auth) return;
+  if (!KEY) { $('root').innerHTML = '<div class="hintbox err">網址缺少案件代號（key）。請從物件內容頁進入。</div>'; $('stat').textContent = ''; return; }
+  runServer('disclosureGetData', auth.name, auth.code, KEY).then(function(d) {
+    D = d;
+    var ex = d.extra || {};
+    X = { cb: ex.cb || {}, ed: ex.ed || {}, q: ex.q || {} };
+    $('stat').textContent = ex.__updatedAt ? ('補填內容最後儲存：' + ex.__updatedAt + '（' + (ex.__updatedBy || '') + '）') : '尚未儲存過補填內容';
+    render();
+    runServer('listingDetailPhotos', auth.name, auth.code, KEY).then(function(r) { PHOTOS = (r && r.photos) || []; var y = window.scrollY; render(); window.scrollTo(0, y); }).catch(function() {});
+    loadComps(0);
+  }).catch(function(err) { $('root').innerHTML = '<div class="hintbox err">讀取失敗：' + esc(err.message || '連不上系統') + '</div>'; $('stat').textContent = ''; });
+})();
+</script>
+</body>
+</html>
