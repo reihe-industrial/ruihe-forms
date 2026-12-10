@@ -277,7 +277,8 @@ function secComps() {
   else if (!COMPS.rows.length) body = '<div>該條件查無相關資料（' + esc(COMPS.district || '') + ' ' + esc(COMPS.road || '') + '）</div>';
   else body = '<table><tr><th>成交年月</th><th>房屋型式</th><th>地址</th><th>成交總價</th><th>建坪</th><th>地坪</th><th>單價</th><th>樓層</th><th>格局</th><th>屋齡</th><th>車位</th></tr>' +
     COMPS.rows.map(function(r) { return '<tr><td>' + esc(r.date) + '</td><td>' + esc(r.kind) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.total) + '</td><td>' + esc(r.bld) + '</td><td>' + esc(r.land) + '</td><td>' + esc(r.unit) + '</td><td>' + esc(r.floor) + '</td><td>' + esc(r.layout) + '</td><td>' + esc(r.age) + '</td><td>' + esc(r.parking) + '</td></tr>'; }).join('') + '</table>' +
-    '<div class="small" style="margin-top:6px">查詢範圍：' + esc(COMPS.district || '') + (COMPS.road ? ' ' + esc(COMPS.road) : '') + '，' + esc(COMPS.seasons || '') + '；共 ' + esc(COMPS.totalFound) + ' 筆，列出最近 ' + COMPS.rows.length + ' 筆。</div>';
+    '<div class="small" style="margin-top:6px">查詢範圍：' + esc(COMPS.district || '') + (COMPS.road ? ' ' + esc(COMPS.road) : '') + '，' + esc(COMPS.seasons || '') + '；共 ' + esc(COMPS.totalFound) + ' 筆，列出最近 ' + COMPS.rows.length + ' 筆。' + (COMPS.latest ? '（資料到 ' + esc(COMPS.latest) + '）' : '') + '</div>' +
+    ((COMPS.warns && COMPS.warns.length) ? '<div class="small no-print" style="color:#b00;margin-top:4px">資料下載有問題：' + COMPS.warns.map(esc).join('；') + '</div>' : '');
   return '<div class="sheet"><h2>鄰近成交行情</h2>' +
     '<p class="small">＊本表提供內政部公告之實價登錄部分成交行情資料，僅供參考。各物件成交價因物件特性（裝潢、屋齡、格局、景觀、交通、景氣波動及客戶意願等）而有差異。＊每坪單價以【成交總價／建物坪數】計算（土地依地坪），農舍、車位、廠房、透天、別墅不顯示單價。</p>' + body + '</div>';
 }
