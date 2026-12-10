@@ -5551,30 +5551,26 @@ function editRenderList_() {
       btn.type = 'button'; btn.className = 'edit-btn'; btn.textContent = '修改'; btn.setAttribute('data-open-key', c.key);
       if (editOpeningKey_ === c.key) { btn.textContent = '載入中…'; btn.disabled = true; }
       if (editSavingKey_ === c.key) { btn.textContent = '儲存中…'; btn.disabled = true; }
-      btn.addEventListener('click', function() { editOpenCase_(c.key, btn); });
-      var hoverT_ = 0;
-      btn.addEventListener('mouseenter', function() { clearTimeout(hoverT_); hoverT_ = setTimeout(function() { editPrefetchStart_(c.key); }, 150); });
-      btn.addEventListener('mouseleave', function() { clearTimeout(hoverT_); });
-      btn.addEventListener('touchstart', function() { editPrefetchStart_(c.key); }, { passive: true });
-      btn.addEventListener('focus', function() { editPrefetchStart_(c.key); });
+      var hasQuick_ = c.q && Object.keys(c.q).length;
+      if (hasQuick_) {
+        // 115/12/10：有快速改欄位的案件，「修改」先跳出小視窗；要改照片、謄本等再按小視窗裡的「修改細項」
+        btn.addEventListener('click', function() { editQuickOpen_(c, row, btn); });
+      } else {
+        btn.addEventListener('click', function() { editOpenCase_(c.key, btn); });
+        var hoverT_ = 0;
+        btn.addEventListener('mouseenter', function() { clearTimeout(hoverT_); hoverT_ = setTimeout(function() { editPrefetchStart_(c.key); }, 150); });
+        btn.addEventListener('mouseleave', function() { clearTimeout(hoverT_); });
+        btn.addEventListener('touchstart', function() { editPrefetchStart_(c.key); }, { passive: true });
+        btn.addEventListener('focus', function() { editPrefetchStart_(c.key); });
+      }
       var acts = document.createElement('div'); acts.className = 'row-actions';
       if (editIsMine_(c.agents)) acts.appendChild(editMatchBtn_('case', c.key));
-      var hasQuick_ = c.q && Object.keys(c.q).length;
-      var qbtn = null;
-      if (hasQuick_) {
-        qbtn = document.createElement('button');
-        qbtn.type = 'button'; qbtn.className = 'edit-btn quick'; qbtn.textContent = '快速改';
-        acts.appendChild(qbtn);
-      }
       acts.appendChild(btn);
       if (c.editable) acts.appendChild(editDelBtn_('物件', c.key, c.caseName, c.typeTab));
       row.appendChild(acts);
       var meta = document.createElement('div'); meta.className = 'case-meta';
       meta.textContent = [(editRole_ === '秘書' || editRole_ === '管理員') ? c.agents : '', c.legacy ? '舊案件' : '', c.status && c.status !== '銷售中' ? c.status : '', c.contractNo, c.expiry ? ('到期 ' + c.expiry) : '', c.createdAt ? ('填寫 ' + c.createdAt) : ''].filter(Boolean).join('｜');
       row.appendChild(meta);
-      if (qbtn) {
-        qbtn.addEventListener('click', function() { editQuickOpen_(c, row, qbtn); });
-      }
     } else {
       row.appendChild(document.createElement('span'));
       var locked = document.createElement('div'); locked.className = 'case-locked';
@@ -5631,7 +5627,7 @@ function editQuickOpen_(c, row, qbtn) {
   var ov = document.createElement('div'); ov.className = 'quick-overlay';
   var modal = document.createElement('div'); modal.className = 'quick-modal';
   var head = document.createElement('div'); head.className = 'qm-head';
-  var h = document.createElement('h3'); h.textContent = '快速改：' + (c.caseName || '案件');
+  var h = document.createElement('h3'); h.textContent = '修改：' + (c.caseName || '案件');
   var x = document.createElement('button'); x.type = 'button'; x.className = 'qm-x'; x.setAttribute('aria-label', '關閉'); x.textContent = '×';
   x.addEventListener('click', function() { editQuickClose_(panel, c.key); });
   head.appendChild(h); head.appendChild(x);
@@ -5688,12 +5684,18 @@ function editQuickPanel_(c, row, qbtn) {
   }
   syncSt();
   var act = document.createElement('div'); act.className = 'qact';
-  var hint = document.createElement('span'); hint.className = 'qhint'; hint.textContent = '要改照片、謄本、其他內容，請按「修改」。';
+  var hint = document.createElement('span'); hint.className = 'qhint'; hint.textContent = '要改照片、謄本、其他內容，請按「修改細項」。';
   var save = document.createElement('button'); save.type = 'button'; save.className = 'edit-btn'; save.textContent = '儲存';
   var cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'edit-btn secondary'; cancel.textContent = '取消';
   cancel.addEventListener('click', function() { editQuickClose_(panel, c.key); });
   save.addEventListener('click', function() { editQuickSave_(c, panel, save); });
-  act.appendChild(hint); act.appendChild(cancel); act.appendChild(save);
+  var detail = document.createElement('button'); detail.type = 'button'; detail.className = 'edit-btn secondary'; detail.textContent = '修改細項';
+  detail.addEventListener('click', function() {
+    if (Object.keys(d.vals).length && !confirm('這裡改的內容還沒儲存，進入「修改細項」會放棄這些內容，要繼續嗎？')) return;
+    editQuickClose_(panel, c.key);
+    editOpenCase_(c.key, qbtn);
+  });
+  act.appendChild(hint); act.appendChild(detail); act.appendChild(cancel); act.appendChild(save);
   panel.appendChild(act);
   return panel;
 }
