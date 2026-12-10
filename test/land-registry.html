@@ -407,6 +407,15 @@ function createDistrictEntry() {
   buildingBlock.appendChild(buildingLabel);
   buildingBlock.appendChild(buildingHint);
   buildingBlock.appendChild(buildingInput);
+  // 115/12/10：不知道建號的勾這個，改填地址讓我們查
+  var unkLabel = document.createElement('label');
+  unkLabel.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:8px;font-weight:400;cursor:pointer;';
+  var unkCb = document.createElement('input');
+  unkCb.type = 'checkbox';
+  unkCb.className = 'unknownBuildingCb';
+  unkLabel.appendChild(unkCb);
+  unkLabel.appendChild(document.createTextNode('不知道建號（勾選後請填下方地址，由我們查）'));
+  buildingBlock.appendChild(unkLabel);
 
   numRow.appendChild(lotBlock);
   numRow.appendChild(buildingBlock);
@@ -444,7 +453,7 @@ function createDistrictEntry() {
   var addrHint = document.createElement('div');
   addrHint.className = 'hint';
   addrHint.style.marginBottom = '6px';
-  addrHint.textContent = '有填建號的話必填，例如 台中市大雅區工業二路15號';
+  addrHint.textContent = '有填建號、或勾了「不知道建號」的話必填，例如 台中市大雅區工業二路15號';
   var addrInput = document.createElement('input');
   addrInput.type = 'text';
   addrInput.className = 'addressInput';
@@ -452,8 +461,14 @@ function createDistrictEntry() {
   addrBlock.appendChild(addrHint);
   addrBlock.appendChild(addrInput);
   wrap.appendChild(addrBlock);
-  buildingInput.addEventListener('input', function() {
-    addrLabel.querySelector('.addrStar').style.display = buildingInput.value.trim() ? '' : 'none';
+  var refreshAddrStar_ = function() {
+    addrLabel.querySelector('.addrStar').style.display = (buildingInput.value.trim() || unkCb.checked) ? '' : 'none';
+  };
+  buildingInput.addEventListener('input', refreshAddrStar_);
+  unkCb.addEventListener('change', function() {
+    if (unkCb.checked) buildingInput.value = '';
+    buildingInput.disabled = unkCb.checked;
+    refreshAddrStar_();
   });
 
   // 115/11/24：申請「土地登記謄本」、而且地址有樓層時，要問是不是大樓（多人持分）；是的話必須填所有權人身分證
@@ -639,7 +654,8 @@ document.getElementById('submitBtn').addEventListener('click', function() {
     var town = entryEl.querySelector('.townSelect').value;
     var district = entryEl.querySelector('.districtSelect').value;
     var lot = entryEl.querySelector('.lotInput').value.trim();
-    var building = entryEl.querySelector('.buildingInput').value.trim();
+    var unknownBuilding = entryEl.querySelector('.unknownBuildingCb').checked;
+    var building = unknownBuilding ? '不知道建號，請依地址查' : entryEl.querySelector('.buildingInput').value.trim();
     var note = entryEl.querySelector('.noteInput').value.trim();
     var address = entryEl.querySelector('.addressInput').value.trim();
     var checkedTypes = Array.prototype.slice.call(entryEl.querySelectorAll('.transcriptTypeCheckbox:checked'))
@@ -648,7 +664,7 @@ document.getElementById('submitBtn').addEventListener('click', function() {
     var entryProblems = [];
     if (!county || !town || !district) { missingParts.push('第 ' + (idx + 1) + ' 筆：縣市/鄉鎮市區/段名'); entryProblems.push('縣市／鄉鎮市區／段名還沒選完'); }
     if (checkedTypes.length === 0) { missingParts.push('第 ' + (idx + 1) + ' 筆：謄本種類（至少勾選一項）'); entryProblems.push('謄本種類至少要勾選一項'); }
-    if (building && !address) { missingParts.push('第 ' + (idx + 1) + ' 筆：地址（有填建號的話必填）'); entryProblems.push('有填建號，地址要填'); }
+    if (building && !address) { missingParts.push('第 ' + (idx + 1) + ' 筆：地址（有填建號、或勾「不知道建號」的話必填）'); entryProblems.push(unknownBuilding ? '勾了不知道建號，地址要填' : '有填建號，地址要填'); }
     bigProblems_(entryEl).forEach(function(m) { missingParts.push('第 ' + (idx + 1) + ' 筆：' + m); entryProblems.push(m); });
     if (entryProblems.length) markEl_(entryEl, entryProblems.join('；'));
 
@@ -730,11 +746,11 @@ function registryCheck_() {
   if (!selectedBiz_()) add('負責業務', document.getElementById('businessNameGroup').closest('.card'));
   document.querySelectorAll('.district-entry').forEach(function(el, idx) {
     var county = el.querySelector('.countySelect').value, town = el.querySelector('.townSelect').value, district = el.querySelector('.districtSelect').value;
-    var building = el.querySelector('.buildingInput').value.trim(), address = el.querySelector('.addressInput').value.trim();
+    var building = el.querySelector('.unknownBuildingCb').checked ? '1' : el.querySelector('.buildingInput').value.trim(), address = el.querySelector('.addressInput').value.trim();
     var types = el.querySelectorAll('.transcriptTypeCheckbox:checked').length;
     if (!county || !town || !district) add('第 ' + (idx + 1) + ' 筆：縣市/鄉鎮市區/段名', el);
     if (!types) add('第 ' + (idx + 1) + ' 筆：謄本種類（至少勾選一項）', el);
-    if (building && !address) add('第 ' + (idx + 1) + ' 筆：地址（有填建號的話必填）', el);
+    if (building && !address) add('第 ' + (idx + 1) + ' 筆：地址（有填建號、或勾「不知道建號」的話必填）', el);
     bigProblems_(el).forEach(function(m) { add('第 ' + (idx + 1) + ' 筆：' + m, el); });
   });
   return out;

@@ -990,7 +990,7 @@ function clearFilters() {
 function loadCache() {
   try {
     var c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-    if (c && c.version && c.columns && c.rows && c.keys && c.coords) return c;
+    if (c && c.version && c.columns && c.rows && c.keys && c.coords && Array.isArray(c.nos)) return c; // 沒有契約編號欄的舊暫存不用（115/12/10）
   } catch (e) {}
   return null;
 }
@@ -1007,7 +1007,7 @@ function checkForUpdates(manual) {
   busy = true;
   $('refreshBtn').disabled = true;
   updateStatus();
-  runServer('summaryGetListings', auth.name, auth.code, data ? data.version : '')
+  runServer('summaryGetListings', auth.name, auth.code, data && Array.isArray(data.nos) ? data.version : '')
     .then(function(res) {
       lastCheckFailed = false;
       if (res.unchanged && data) {

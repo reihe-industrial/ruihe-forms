@@ -340,6 +340,12 @@
     /* 清單「快速改」面板（115/12/09） */
     .edit-btn.quick { padding: 6px 10px; font-size: 13px; background: #fff; color: var(--brand-dark); border: 1px solid var(--brand); }
     .quick-panel { grid-column: 1 / -1; background: #fbfaf6; border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 10px; margin-top: 6px; }
+    .quick-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.42); display: flex; align-items: center; justify-content: center; padding: 12px; }
+    .quick-modal { background: #fff; border-radius: 12px; width: min(680px, 100%); max-height: 92vh; overflow-y: auto; padding: 14px 16px 16px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+    .quick-modal .qm-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .quick-modal .qm-head h3 { margin: 0; font-size: 16px; flex: 1; word-break: break-all; }
+    .quick-modal .qm-x { border: 0; background: transparent; font-size: 24px; line-height: 1; cursor: pointer; color: var(--muted); padding: 0 4px; }
+    .quick-modal .quick-panel { margin-top: 0; border: 0; padding: 0; background: transparent; }
     .quick-panel .qf label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 2px; }
     .quick-panel .qf input, .quick-panel .qf select, .quick-panel .qf textarea { width: 100%; box-sizing: border-box; padding: 7px 8px; font-size: 14px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; background: #fff; }
     .quick-panel .qf.wide { grid-column: 1 / -1; }
@@ -5557,7 +5563,7 @@ function editRenderList_() {
       var qbtn = null;
       if (hasQuick_) {
         qbtn = document.createElement('button');
-        qbtn.type = 'button'; qbtn.className = 'edit-btn quick'; qbtn.textContent = editQuickDraft_[c.key] ? '收起' : '快速改';
+        qbtn.type = 'button'; qbtn.className = 'edit-btn quick'; qbtn.textContent = '快速改';
         acts.appendChild(qbtn);
       }
       acts.appendChild(btn);
@@ -5567,14 +5573,7 @@ function editRenderList_() {
       meta.textContent = [(editRole_ === '秘書' || editRole_ === '管理員') ? c.agents : '', c.legacy ? '舊案件' : '', c.status && c.status !== '銷售中' ? c.status : '', c.contractNo, c.expiry ? ('到期 ' + c.expiry) : '', c.createdAt ? ('填寫 ' + c.createdAt) : ''].filter(Boolean).join('｜');
       row.appendChild(meta);
       if (qbtn) {
-        if (editQuickDraft_[c.key]) row.appendChild(editQuickPanel_(c, row, qbtn));
-        qbtn.addEventListener('click', function() {
-          var open = row.querySelector('.quick-panel');
-          if (open) { open.parentNode.removeChild(open); delete editQuickDraft_[c.key]; qbtn.textContent = '快速改'; return; }
-          editQuickDraft_[c.key] = { base: Object.assign({ '案名': c.caseName || '' }, c.q), vals: {} };
-          row.appendChild(editQuickPanel_(c, row, qbtn)); qbtn.textContent = '收起';
-          editPrefetchStart_(c.key);
-        });
+        qbtn.addEventListener('click', function() { editQuickOpen_(c, row, qbtn); });
       }
     } else {
       row.appendChild(document.createElement('span'));
@@ -5618,6 +5617,29 @@ function editRocToIso_(t) {
 function editIsoToRoc_(v) {
   var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? ((parseInt(m[1], 10) - 1911) + '年' + parseInt(m[2], 10) + '月' + parseInt(m[3], 10) + '日') : '';
+}
+// 115/12/10：快速改改成跳出小視窗（不在列表下面展開）
+function editQuickClose_(panel, key) {
+  var ov = panel && panel.closest ? panel.closest('.quick-overlay') : null;
+  if (ov) { if (ov._esc) document.removeEventListener('keydown', ov._esc); ov.parentNode.removeChild(ov); }
+  delete editQuickDraft_[key];
+}
+function editQuickOpen_(c, row, qbtn) {
+  if (document.querySelector('.quick-overlay')) return;
+  editQuickDraft_[c.key] = { base: Object.assign({ '案名': c.caseName || '' }, c.q), vals: {} };
+  var panel = editQuickPanel_(c, row, qbtn);
+  var ov = document.createElement('div'); ov.className = 'quick-overlay';
+  var modal = document.createElement('div'); modal.className = 'quick-modal';
+  var head = document.createElement('div'); head.className = 'qm-head';
+  var h = document.createElement('h3'); h.textContent = '快速改：' + (c.caseName || '案件');
+  var x = document.createElement('button'); x.type = 'button'; x.className = 'qm-x'; x.setAttribute('aria-label', '關閉'); x.textContent = '×';
+  x.addEventListener('click', function() { editQuickClose_(panel, c.key); });
+  head.appendChild(h); head.appendChild(x);
+  modal.appendChild(head); modal.appendChild(panel); ov.appendChild(modal);
+  ov._esc = function(e) { if (e.key === 'Escape') editQuickClose_(panel, c.key); };
+  document.addEventListener('keydown', ov._esc);
+  document.body.appendChild(ov);
+  editPrefetchStart_(c.key);
 }
 function editQuickPanel_(c, row, qbtn) {
   var d = editQuickDraft_[c.key];
@@ -5669,7 +5691,7 @@ function editQuickPanel_(c, row, qbtn) {
   var hint = document.createElement('span'); hint.className = 'qhint'; hint.textContent = '要改照片、謄本、其他內容，請按「修改」。';
   var save = document.createElement('button'); save.type = 'button'; save.className = 'edit-btn'; save.textContent = '儲存';
   var cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'edit-btn secondary'; cancel.textContent = '取消';
-  cancel.addEventListener('click', function() { if (panel.parentNode) panel.parentNode.removeChild(panel); delete editQuickDraft_[c.key]; qbtn.textContent = '快速改'; });
+  cancel.addEventListener('click', function() { editQuickClose_(panel, c.key); });
   save.addEventListener('click', function() { editQuickSave_(c, panel, save); });
   act.appendChild(hint); act.appendChild(cancel); act.appendChild(save);
   panel.appendChild(act);
@@ -5738,7 +5760,7 @@ function editQuickSave_(c, panel, saveBtn) {
       if (c.q['契約編號'] !== undefined) c.contractNo = c.q['契約編號'];
       editSaveLists_();
       editPrefetchClear_();
-      delete editQuickDraft_[c.key];
+      editQuickClose_(panel, c.key);
       editRenderList_();
       showToast('「' + (c.caseName || '案件') + '」已儲存。', 'success');
     })
@@ -5840,7 +5862,7 @@ function editPrefetchStart_(key) {
   if (editPrefetch_ && editPrefetch_.key === key && now - editPrefetch_.at < EDIT_PREFETCH_MAX_AGE_) return;
   if (editPrefetch_ && !editPrefetch_.done && now - editPrefetch_.at < 15000) return; // 上一件還在讀，不重疊
   var rec = { key: key, at: now, done: false };
-  rec.promise = runServer('editLoadCase', editAuth_.name, editAuth_.code, key);
+  rec.promise = runServer('editLoadCase', editAuth_.name, editAuth_.code, key, true);
   rec.promise.then(function() { rec.done = true; }, function() { rec.done = true; });
   editPrefetch_ = rec;
 }
@@ -5860,7 +5882,7 @@ function editOpenCase_(key, btn, onFail) {
   if (btn) { btn.disabled = true; btn.textContent = '載入中…'; }
   var slowTimer_ = setTimeout(function() { editOpenBtnsSet_(key, '還在讀取，請稍等…', true); }, 6000);
   var pre_ = editPrefetchTake_(key);
-  var fresh_ = function() { return runServer('editLoadCase', editAuth_.name, editAuth_.code, key); };
+  var fresh_ = function() { return runServer('editLoadCase', editAuth_.name, editAuth_.code, key, true); }; // true＝先不列照片，表單先出來，照片隨後讀（115/12/09 兩階段）
   Promise.all([pre_ ? pre_.catch(fresh_) : fresh_(), initReady_])
     .then(function(all) {
       var data = all[0];
