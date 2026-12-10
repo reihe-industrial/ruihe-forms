@@ -41,6 +41,11 @@
   .photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .photos .ph { border: 1px solid #aaa; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #fafafa; color: #999; }
   .photos img { width: 100%; height: 100%; object-fit: cover; }
+  .lvbox { background: #f3f9ff; border: 1px solid #b8d4ee; border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 13px; }
+  .lvt { border-collapse: collapse; margin: 6px 0; } .lvt th, .lvt td { border: 1px solid #ccd; padding: 2px 4px; font-size: 12px; }
+  .lvin { font: inherit; font-size: 12px; padding: 1px 3px; border: 1px solid #99a; }
+  .attpage { width: 794px; margin: 12px auto; background: #fff; border: 1px solid var(--line); padding: 16px; text-align: center; box-sizing: border-box; }
+  .attpage img { max-width: 100%; max-height: 1060px; }
   .upl { border: 1px dashed #999; padding: 10px; margin: 8px 0; }
   .upl img { max-width: 100%; display: block; margin-top: 8px; }
   .qn { width: 100%; border: 0; border-bottom: 1px dashed #aaa; font: inherit; font-size: 12px; background: transparent; }
@@ -51,6 +56,8 @@
     .bar, .hintbox, .noprint, .upl .pick { display: none !important; }
     .sheet { width: auto; min-height: 0; margin: 0; border: 0; padding: 12mm 14mm; page-break-after: always; box-shadow: none; }
     .sheet:last-child { page-break-after: auto; }
+    .attpage { width: auto; margin: 0; border: 0; padding: 0; page-break-after: always; }
+    .attpage img { max-height: 270mm; }
     .ed { border-bottom: 0; }
     .ed:empty { border-bottom: 1px solid #555; }
     .qn { border-bottom: 0; }
@@ -96,7 +103,7 @@ if (!auth) { location.replace('index.html?next=' + encodeURIComponent(location.p
 if (KEY) $('backLink').href = 'detail.html?key=' + encodeURIComponent(KEY);
 
 var D = null;            // 案件資料 { key, type, fields, agents, extra, address }
-var X = { cb: {}, ed: {}, q: {} };   // 補填內容：cb 勾選、ed 文字、q 現況說明
+var X = { cb: {}, ed: {}, q: {}, lv: null };   // 補填內容：cb 勾選、ed 文字、q 現況說明
 var PHOTOS = [], COMPS = null, COMPS_ERR = '', IMG_ZONE = [], IMG_FAC = [], UPL_MSG = '';
 var dirty = false;
 
@@ -226,6 +233,7 @@ function secTax() {
     '<div>二、規費項目（相關費用應由地政士及委託人提供相關單據後核定）：登記規費預估為 ' + starEd('t5') + ' 元、公證費預估為 ' + starEd('t6') + ' 元。</div>' +
     '<div>三、其他費用：所有權移轉代辦費用預估為 ' + starEd('t7') + ' 元、水費 ' + starEd('t8') + ' 元、電費 ' + starEd('t9') + ' 元、瓦斯費 ' + starEd('t10') + ' 元、管理費 ' + starEd('t11') + ' 元、電話費 ' + starEd('t12') + ' 元、其他 ' + starEd('t13') + ' 元。</div>' +
     '<div>四、負擔方式：由買賣雙方另以契約約定，無約定則依一般不動產交易慣例負擔。</div>' +
+    lvPanelHtml() +
     '<div>土地增值稅（此稅額為推估之金額，正確稅額仍應依稅捐機關核發之稅單為準）：一般：新台幣 ' + ed('lvt1', '', 90) + ' 元整　自用：新台幣 ' + ed('lvt2', '', 90) + ' 元整</div>' +
     '<div>參、他項權利及限制登記之處理方式？ ' + cb('hd1', '由賣方塗銷', false) + cb('hd2', '其他', false) + '　' + ed('hdNote', '', 120) + '</div>' +
     '<div>肆、是否有解約、違約之處罰？ ' + cb('pn1', '是，依相關契約記載', false) + cb('pn2', '否', false) + '</div>' +
@@ -278,6 +286,7 @@ function secComps() {
   else body = '<table><tr><th>成交年月</th><th>房屋型式</th><th>地址</th><th>成交總價</th><th>建坪</th><th>地坪</th><th>單價</th><th>樓層</th><th>格局</th><th>屋齡</th><th>車位</th></tr>' +
     COMPS.rows.map(function(r) { return '<tr><td>' + esc(r.date) + '</td><td>' + esc(r.kind) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.total) + '</td><td>' + esc(r.bld) + '</td><td>' + esc(r.land) + '</td><td>' + esc(r.unit) + '</td><td>' + esc(r.floor) + '</td><td>' + esc(r.layout) + '</td><td>' + esc(r.age) + '</td><td>' + esc(r.parking) + '</td></tr>'; }).join('') + '</table>' +
     '<div class="small" style="margin-top:6px">查詢範圍：' + esc(COMPS.district || '') + (COMPS.road ? ' ' + esc(COMPS.road) : '') + '，' + esc(COMPS.seasons || '') + '；共 ' + esc(COMPS.totalFound) + ' 筆，列出最近 ' + COMPS.rows.length + ' 筆。' + (COMPS.latest ? '（資料到 ' + esc(COMPS.latest) + '）' : '') + '</div>' +
+    ((COMPS.diag && COMPS.diag.length) ? '<div class="small noprint" style="color:#666;margin-top:4px">資料檢查：' + COMPS.diag.map(esc).join('；') + '</div>' : '') +
     ((COMPS.warns && COMPS.warns.length) ? '<div class="small no-print" style="color:#b00;margin-top:4px">資料下載有問題：' + COMPS.warns.map(esc).join('；') + '</div>' : '');
   return '<div class="sheet"><h2>鄰近成交行情</h2>' +
     '<p class="small">＊本表提供內政部公告之實價登錄部分成交行情資料，僅供參考。各物件成交價因物件特性（裝潢、屋齡、格局、景觀、交通、景氣波動及客戶意願等）而有差異。＊每坪單價以【成交總價／建物坪數】計算（土地依地坪），農舍、車位、廠房、透天、別墅不顯示單價。</p>' + body + '</div>';
@@ -291,7 +300,7 @@ function secAttach() {
     slot('zone', '使用分區圖', IMG_ZONE) + slot('fac', '重要環境設施位置參考圖（週邊 300 公尺）', IMG_FAC) + '</div>';
 }
 function render() {
-  $('root').innerHTML = secCover() + secNotice() + secIndex() + secOwner() + secControl() + secTax() + secStatus() + secPhotos() + secComps() + secAttach();
+  $('root').innerHTML = secCover() + secNotice() + secIndex() + secOwner() + secControl() + secTax() + secStatus() + secPhotos() + secComps() + secAttach() + secCaseDocs();
 }
 
 // ---------------- 互動 ----------------
@@ -363,6 +372,183 @@ document.addEventListener('change', function(e) {
     .catch(function(err) { UPL_MSG = '上傳失敗：' + err.message; })
     .then(function() { var y = window.scrollY; render(); window.scrollTo(0, y); });
 });
+// ---------------- 土地增值稅推估（只讀謄本上的現值、面積、取得日，不讀姓名住址統編；不存謄本內容） ----------------
+function lvS() { if (!X.lv || !X.lv.rows) X.lv = { rows: [], idxNow: '', ded: '', years: '' }; return X.lv; }
+function lvShare(t) { t = String(t == null ? '' : t).replace(/\s/g, ''); if (!t) return 1; var m = t.match(/^(\d+(?:\.\d+)?)[\/分之](\d+(?:\.\d+)?)$/); if (m) return parseFloat(m[1]) / (parseFloat(m[2]) || 1); var n = parseFloat(t); return isFinite(n) ? n : 1; }
+function lvNum(t) { var n = parseFloat(String(t == null ? '' : t).replace(/,/g, '')); return isFinite(n) ? n : null; }
+function lvMoney(n) { return Math.round(n).toLocaleString('en-US'); }
+function lvCalc() {
+  var s = lvS(), decl = 0, prev = 0, used = 0, noIdx = false, zoneFarm = false;
+  var now = lvNum(s.idxNow);
+  s.rows.forEach(function(r) {
+    var a = lvNum(r.area), d = lvNum(r.decl), p = lvNum(r.prev), sh = lvShare(r.share);
+    if (/農/.test(r.zone || '')) zoneFarm = true;
+    if (a == null || d == null || p == null) return;
+    used++;
+    decl += a * d * sh;
+    var pi = lvNum(r.prevIdx), f = 1;
+    if (now && pi) f = now / pi; else noIdx = true;
+    prev += a * p * sh * f;
+  });
+  var ded = lvNum(s.ded) || 0, gain = decl - prev - ded;
+  var out = { used: used, decl: decl, prev: prev, ded: ded, gain: gain, noIdx: noIdx, zoneFarm: zoneFarm, general: 0, self: 0, ratio: null, rate: '', reduce: 0 };
+  if (!used) return out;
+  if (gain > 0 && prev > 0) {
+    var ratio = gain / prev, tax;
+    if (ratio <= 1) { tax = gain * 0.2; out.rate = '20%'; }
+    else if (ratio <= 2) { tax = gain * 0.3 - prev * 0.1; out.rate = '30%'; }
+    else { tax = gain * 0.4 - prev * 0.3; out.rate = '40%'; }
+    var y = lvNum(s.years) || 0, red = y >= 40 ? 0.4 : y >= 30 ? 0.3 : y >= 20 ? 0.2 : 0;
+    if (red) tax = tax - (tax - gain * 0.2) * red;
+    out.ratio = ratio; out.reduce = red; out.general = Math.max(0, tax); out.self = gain * 0.1;
+  }
+  return out;
+}
+function lvResultHtml() {
+  var c = lvCalc();
+  if (!c.used) return '<div class="small">還沒有可算的地號：請上傳土地謄本，或按「新增一筆」自己填面積和現值。</div>';
+  var h = '<div>申報移轉現值合計：' + lvMoney(c.decl) + ' 元　前次移轉現值（物價調整後）合計：' + lvMoney(c.prev) + ' 元　扣除項目：' + lvMoney(c.ded) + ' 元</div>' +
+    '<div>漲價總數額：' + lvMoney(c.gain) + ' 元' + (c.ratio != null ? '（漲幅 ' + Math.round(c.ratio * 100) + '%，適用 ' + c.rate + (c.reduce ? '，持有年限減徵 ' + Math.round(c.reduce * 100) + '%' : '') + '）' : '') + '</div>' +
+    '<div><b>一般稅率推估：' + lvMoney(c.general) + ' 元　自用住宅（10%）推估：' + lvMoney(c.self) + ' 元</b></div>';
+  if (c.noIdx) h += '<div class="err small">有地號沒填物價指數（本次或前次），那幾筆沒有調整物價，稅額會偏高。</div>';
+  if (c.zoneFarm) h += '<div class="small">土地是農業用地：如果買方符合資格、移轉後繼續作農業使用，依土地稅法可不課徵土地增值稅，請地政士確認。</div>';
+  h += '<div class="small">自用住宅稅率要符合條件才適用（例如本人或配偶、未成年子女設籍並自住、一生一次或一生一屋、面積限制）。此為推估，以稅捐機關核定為準。</div>';
+  return h;
+}
+function lvPanelHtml() {
+  var s = lvS();
+  var inp = function(i, k, w, ph) { return '<input class="lvin" data-lv="' + i + ':' + k + '" value="' + esc(s.rows[i][k] || '') + '" style="width:' + w + 'px" placeholder="' + (ph || '') + '">'; };
+  var rows = s.rows.map(function(r, i) {
+    return '<tr><td>' + inp(i, 'label', 90, '地號') + '</td><td>' + inp(i, 'area', 70, '㎡') + '</td><td>' + inp(i, 'share', 40, '1') + '</td><td>' + inp(i, 'decl', 70, '元/㎡') + '</td><td>' + inp(i, 'prev', 70, '元/㎡') + '</td><td>' + inp(i, 'prevYM', 56, '103/06') + '</td><td>' + inp(i, 'prevIdx', 56, '前次指數') + '</td><td><a href="#" data-lvdel="' + i + '">刪除</a></td></tr>';
+  }).join('');
+  return '<div class="lvbox noprint"><b>土地增值稅推估</b>（只在畫面上，不會印出；算完按「帶入說明書」才會填進下面的欄位）<br>' +
+    '<span class="small">土地謄本：<input type="file" accept="application/pdf" multiple data-lvfile="1"> 讀取面積、公告土地現值、前次移轉現值、取得日期（不讀姓名、住址、統編，也不保存謄本）。<span id="lvMsg" class="err"></span></span>' +
+    '<table class="lvt"><tr><th>地號</th><th>面積㎡</th><th>持分</th><th>公告現值<br>元/㎡</th><th>前次現值<br>元/㎡</th><th>前次年月</th><th>前次當月<br>物價指數</th><th></th></tr>' + rows + '</table>' +
+    '<a href="#" data-lvadd="1">＋新增一筆</a>　<a href="#" data-lvcloud="1">從雲端謄本重新讀取</a>　本次移轉當月物價指數：<input class="lvin" data-lv="g:idxNow" value="' + esc(s.idxNow) + '" style="width:70px">　持有年限：<input class="lvin" data-lv="g:years" value="' + esc(s.years) + '" style="width:44px"> 年　扣除項目（改良費、工程受益費等）：<input class="lvin" data-lv="g:ded" value="' + esc(s.ded) + '" style="width:80px"> 元' +
+    '<div class="small">物價指數請查當地地政局公告的「土地增值稅物價指數表」；沒填就不調整。</div>' +
+    '<div id="lvResult">' + lvResultHtml() + '</div><button type="button" data-lvapply="1">帶入說明書</button></div>';
+}
+function lvPdfText_(file) {
+  return new Promise(function(res, rej) { var r = new FileReader(); r.onload = function() { res(r.result); }; r.onerror = function() { rej(new Error('讀取檔案失敗')); }; r.readAsArrayBuffer(file); })
+    .then(function(buf) { return loadPdfJs_().then(function(lib) { return lib.getDocument({ data: buf }).promise; }); })
+    .then(function(doc) {
+      var out = [], p = Promise.resolve();
+      for (var n = 1; n <= doc.numPages; n++) (function(n) {
+        p = p.then(function() { return doc.getPage(n); }).then(function(pg) { return pg.getTextContent(); }).then(function(tc) {
+          var lines = {};
+          tc.items.forEach(function(it) { var y = Math.round(it.transform[5] / 3); (lines[y] = lines[y] || []).push({ x: it.transform[4], s: it.str }); });
+          Object.keys(lines).map(Number).sort(function(a, b) { return b - a; }).forEach(function(y) { out.push(lines[y].sort(function(a, b) { return a.x - b.x; }).map(function(i) { return i.s; }).join(' ')); });
+        });
+      })(n);
+      return p.then(function() { return out.join('\n').normalize('NFKC').replace(/⺠/g, '民').replace(/臺/g, '台'); });
+    });
+}
+function lvParse_(text) { // → { rows: [...], years }
+  var rows = [], years = '', titles = [], m, re = /([一-龥]+段)\s*0*(\d+)-0*(\d+)\s*地號/g;
+  while ((m = re.exec(text))) titles.push({ pos: m.index, label: m[1] + m[2] + (parseInt(m[3], 10) ? '-' + parseInt(m[3], 10) : '') });
+  var starts = [], sre = /土地標示部/g; while ((m = sre.exec(text))) starts.push(m.index);
+  starts.forEach(function(st, i) {
+    var blk = text.slice(st, i + 1 < starts.length ? starts[i + 1] : text.length), t = null;
+    titles.forEach(function(x) { if (x.pos < st) t = x; });
+    var a = blk.match(/面\s*積\s*[:：]\s*\**\s*([\d,]+(?:\.\d+)?)\s*平方公尺/);
+    var d = blk.match(/(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*公告土地現值\s*[:：]\s*\**\s*([\d,]+(?:\.\d+)?)\s*元/);
+    var p = blk.match(/前次移轉現值或原規定地價\s*[:：]?\s*(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*\**\s*([\d,]+(?:\.\d+)?)\s*元/);
+    var z = blk.match(/使用分區\s*[:：]\s*(\S+)/), c = blk.match(/使用地類別\s*[:：]\s*(\S+)/);
+    var sh = blk.match(/權利範圍\s*[:：]\s*全部\s*\**\s*(\d+)\s*分之\s*(\d+)/) || blk.match(/權利範圍\s*[:：]\s*(\d+)\s*分之\s*(\d+)/);
+    var own = blk.slice(Math.max(0, blk.indexOf('土地所有權部')));
+    var dt = own.match(/原因發生日期\s*[:：]\s*民國\s*(\d+)\s*年\s*(\d+)\s*月\s*(\d+)\s*日/) || own.match(/登記日期\s*[:：]\s*民國\s*(\d+)\s*年\s*(\d+)\s*月\s*(\d+)\s*日/);
+    var row = { label: t ? t.label : '', area: a ? a[1].replace(/,/g, '') : '', decl: d ? d[3].replace(/,/g, '') : '', prev: p ? p[3].replace(/,/g, '') : '',
+      prevYM: p ? p[1] + '/' + ('0' + p[2]).slice(-2) : '', prevIdx: '', share: sh ? (sh[2] + '/' + sh[1]) : '1', zone: (z ? z[1] : '') + (c ? c[1] : '') };
+    if (sh && sh[1] === '1') row.share = '1'; else if (sh) row.share = sh[1] + '/' + sh[2];
+    if (dt && !years) { var now = new Date(), acq = new Date(parseInt(dt[1], 10) + 1911, parseInt(dt[2], 10) - 1, parseInt(dt[3], 10)); years = String(Math.max(0, Math.floor((now - acq) / (365.25 * 86400000) * 10) / 10)); }
+    rows.push(row);
+  });
+  return { rows: rows, years: years };
+}
+function lvRefreshResult() { var e = document.getElementById('lvResult'); if (e) e.innerHTML = lvResultHtml(); }
+function lvRerender() { var y = window.scrollY; render(); window.scrollTo(0, y); }
+document.addEventListener('input', function(e) {
+  var t = e.target; if (!t || !t.getAttribute || !t.getAttribute('data-lv')) return;
+  var k = t.getAttribute('data-lv').split(':'), s = lvS();
+  if (k[0] === 'g') s[k[1]] = t.value; else if (s.rows[k[0]]) s.rows[k[0]][k[1]] = t.value;
+  setDirty(true); lvRefreshResult();
+});
+document.addEventListener('click', function(e) {
+  var t = e.target; if (!t || !t.getAttribute) return;
+  if (t.getAttribute('data-lvadd')) { e.preventDefault(); lvS().rows.push({ label: '', area: '', share: '1', decl: '', prev: '', prevYM: '', prevIdx: '' }); setDirty(true); lvRerender(); }
+  else if (t.getAttribute('data-lvdel') !== null && t.getAttribute('data-lvdel') !== undefined && t.hasAttribute('data-lvdel')) { e.preventDefault(); lvS().rows.splice(parseInt(t.getAttribute('data-lvdel'), 10), 1); setDirty(true); lvRerender(); }
+  else if (t.getAttribute('data-lvcloud')) { e.preventDefault(); lvFromCloud(false); }
+  else if (t.getAttribute('data-lvapply')) { var c = lvCalc(); if (!c.used) return; X.ed.lvt1 = lvMoney(c.general); X.ed.lvt2 = lvMoney(c.self); setDirty(true); lvRerender(); }
+});
+document.addEventListener('change', function(e) {
+  var t = e.target; if (!t || !t.getAttribute || !t.getAttribute('data-lvfile')) return;
+  var fs = Array.prototype.slice.call(t.files || []); if (!fs.length) return;
+  var msg = document.getElementById('lvMsg'); if (msg) msg.textContent = '讀取中…';
+  var p = Promise.resolve(), got = 0;
+  fs.forEach(function(f) { p = p.then(function() { return lvPdfText_(f); }).then(function(txt) { var r = lvParse_(txt), s = lvS(); r.rows.forEach(function(x) { s.rows.push(x); got++; }); if (r.years && !s.years) s.years = r.years; }); });
+  p.then(function() { setDirty(true); lvRerender(); var m2 = document.getElementById('lvMsg'); if (m2) m2.textContent = got ? '' : '沒有讀到土地標示部，請確認是土地謄本，或手動新增'; })
+    .catch(function(err) { var m3 = document.getElementById('lvMsg'); if (m3) m3.textContent = '讀取失敗：' + err.message; });
+});
+// ---------------- 案件雲端附件（謄本、建測圖、地籍圖）自動帶入 ----------------
+var FILES = null, ATT = {}, ATTIMG = {}, FILEOBJ = {}, ATT_MSG = '', ATT_BUSY = false, LV_AUTO_DONE = false;
+function b64File_(d) { var bin = atob(d.b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new File([u], d.name, { type: d.mime }); }
+function attFetch_(f) { // 取得檔案（只抓一次）
+  if (FILEOBJ[f.id]) return Promise.resolve(FILEOBJ[f.id]);
+  return runServer('disclosureFileData', auth.name, auth.code, KEY, f.id).then(function(d) { FILEOBJ[f.id] = b64File_(d); return FILEOBJ[f.id]; });
+}
+function attRender_() { var y = window.scrollY; render(); window.scrollTo(0, y); }
+function attLoadSelected() {
+  if (ATT_BUSY || !FILES) return Promise.resolve();
+  ATT_BUSY = true;
+  var todo = FILES.filter(function(f) { return ATT[f.id] && !ATTIMG[f.id]; }), p = Promise.resolve();
+  todo.forEach(function(f) {
+    p = p.then(function() { ATT_MSG = '讀取附件中：' + f.name; attRender_(); return attFetch_(f); })
+      .then(function(file) { return fileToImages_(file); })
+      .then(function(imgs) { ATTIMG[f.id] = imgs; })
+      .catch(function(err) { ATTIMG[f.id] = []; ATT_MSG = '「' + f.name + '」讀取失敗：' + err.message; });
+  });
+  return p.then(function() { ATT_BUSY = false; if (!/失敗/.test(ATT_MSG)) ATT_MSG = ''; attRender_(); if (FILES.some(function(f) { return ATT[f.id] && !ATTIMG[f.id]; })) return attLoadSelected(); });
+}
+function loadFiles() {
+  runServer('disclosureFiles', auth.name, auth.code, KEY).then(function(r) {
+    FILES = r || [];
+    FILES.forEach(function(f) { if (ATT[f.id] === undefined) ATT[f.id] = f.kind !== '其他'; });
+    attRender_();
+    return attLoadSelected().then(function() { return lvFromCloud(true); });
+  }).catch(function(err) { FILES = []; ATT_MSG = '讀取雲端附件失敗：' + err.message; attRender_(); });
+}
+function lvFromCloud(auto) { // 從雲端的土地謄本 PDF 帶入土增稅需要的數字
+  if (!FILES) return Promise.resolve();
+  var s = lvS();
+  if (auto && (s.rows.length || LV_AUTO_DONE)) return Promise.resolve();
+  LV_AUTO_DONE = true;
+  var lands = FILES.filter(function(f) { return /謄本/.test(f.kind) && f.mime === 'application/pdf'; }), p = Promise.resolve(), got = [], yrs = '';
+  lands.forEach(function(f) {
+    p = p.then(function() { return attFetch_(f); }).then(function(file) { return lvPdfText_(file); })
+      .then(function(txt) { var r = lvParse_(txt); r.rows.forEach(function(x) { got.push(x); }); if (r.years && !yrs) yrs = r.years; }).catch(function() {});
+  });
+  return p.then(function() {
+    if (!got.length) { var m = document.getElementById('lvMsg'); if (m && !auto) m.textContent = '雲端的謄本裡沒有讀到土地標示部'; return; }
+    s.rows = got; if (yrs && !s.years) s.years = yrs; if (!auto) setDirty(true); attRender_();
+  });
+}
+function secCaseDocs() {
+  var ctrl = '<div class="lvbox noprint"><b>案件雲端附件</b>（依檔名分類，勾選的檔案每一頁會接在說明書最後面一起印）' +
+    (FILES === null ? '<div class="small">讀取中…</div>' : !FILES.length ? '<div class="small">雲端這件案件資料夾裡沒有找到謄本、建測圖、地籍圖（檔名要有「謄本」「建測」「地籍圖」）。</div>' :
+      FILES.map(function(f) { return '<div><label><input type="checkbox" data-att="' + esc(f.id) + '"' + (ATT[f.id] ? ' checked' : '') + '> [' + esc(f.kind) + '] ' + esc(f.name) + '</label>' + (ATT[f.id] && ATTIMG[f.id] ? ' <span class="small">（' + ATTIMG[f.id].length + ' 頁）</span>' : '') + '</div>'; }).join('')) +
+    (ATT_MSG ? '<div class="err small">' + esc(ATT_MSG) + '</div>' : '') +
+    '<div class="small">PDF 每個檔案最多附前 10 頁。</div></div>';
+  var pages = '';
+  (FILES || []).forEach(function(f) {
+    if (!ATT[f.id] || !ATTIMG[f.id]) return;
+    ATTIMG[f.id].forEach(function(u, i) { pages += '<div class="attpage"><div class="small noprint">' + esc(f.kind + '：' + f.name + '　第 ' + (i + 1) + ' 頁') + '</div><img src="' + esc(u) + '" alt="' + esc(f.name) + '"></div>'; });
+  });
+  return ctrl + pages;
+}
+document.addEventListener('change', function(e) {
+  var t = e.target; if (!t || !t.getAttribute || !t.getAttribute('data-att')) return;
+  ATT[t.getAttribute('data-att')] = !!t.checked; attLoadSelected(); attRender_();
+});
 function setDirty(v) { dirty = v; $('stat').textContent = v ? '有尚未儲存的內容' : '已儲存'; }
 $('btnPrint').addEventListener('click', function() { window.print(); });
 $('btnSave').addEventListener('click', function() {
@@ -373,14 +559,14 @@ $('btnSave').addEventListener('click', function() {
 });
 window.addEventListener('beforeunload', function(e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
-function loadComps(n) {
+function loadComps(n, force) {
   COMPS_ERR = ''; if (!n) COMPS = null;
-  runServer('disclosureComps', auth.name, auth.code, KEY).then(function(r) {
+  runServer('disclosureComps', auth.name, auth.code, KEY, (!n && force) ? 1 : 0).then(function(r) {
     if (r && r.needMore) { if ((n || 0) < 8) { $('stat').textContent = '下載實價登錄資料中…（' + ((n || 0) + 1) + '）'; loadComps((n || 0) + 1); } else { COMPS_ERR = '資料下載太久，請稍後按「重新查實價登錄」再試'; render(); } return; }
     COMPS = r; $('stat').textContent = dirty ? '有尚未儲存的內容' : '已讀取'; var y = window.scrollY; render(); window.scrollTo(0, y);
   }).catch(function(err) { COMPS_ERR = err.message || '連不上系統'; var y = window.scrollY; render(); window.scrollTo(0, y); });
 }
-$('btnComps').addEventListener('click', function() { loadComps(0); var y = window.scrollY; render(); window.scrollTo(0, y); });
+$('btnComps').addEventListener('click', function() { loadComps(0, true); var y = window.scrollY; render(); window.scrollTo(0, y); });
 
 (function init() {
   if (!auth) return;
@@ -388,11 +574,12 @@ $('btnComps').addEventListener('click', function() { loadComps(0); var y = windo
   runServer('disclosureGetData', auth.name, auth.code, KEY).then(function(d) {
     D = d;
     var ex = d.extra || {};
-    X = { cb: ex.cb || {}, ed: ex.ed || {}, q: ex.q || {} };
+    X = { cb: ex.cb || {}, ed: ex.ed || {}, q: ex.q || {}, lv: ex.lv || null };
     $('stat').textContent = ex.__updatedAt ? ('補填內容最後儲存：' + ex.__updatedAt + '（' + (ex.__updatedBy || '') + '）') : '尚未儲存過補填內容';
     render();
     runServer('listingDetailPhotos', auth.name, auth.code, KEY).then(function(r) { PHOTOS = (r && r.photos) || []; var y = window.scrollY; render(); window.scrollTo(0, y); }).catch(function() {});
     loadComps(0);
+    loadFiles();
   }).catch(function(err) { $('root').innerHTML = '<div class="hintbox err">讀取失敗：' + esc(err.message || '連不上系統') + '</div>'; $('stat').textContent = ''; });
 })();
 </script>
