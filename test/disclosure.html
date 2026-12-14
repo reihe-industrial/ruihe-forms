@@ -47,7 +47,8 @@
   .sheet { overflow-wrap: anywhere; }
   .attpage { width: 794px; margin: 12px auto; background: #fff; border: 1px solid var(--line); padding: 16px; text-align: center; box-sizing: border-box; }
   .attpage img { max-width: 100%; max-height: 1060px; }
-  .zmap { position: relative; overflow: hidden; border: 1px solid #888; margin: 6px 0; background: #fff; }
+  .zmap { position: relative; overflow: hidden; border: 1px solid #888; margin: 6px 0; background: #fff; box-sizing: border-box; width: 100%; max-width: 700px; aspect-ratio: 700 / 460; }
+  .zmap img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; }
   .zpin { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 3px solid #d00; border-radius: 50%; background: rgba(255,255,255,.4); box-sizing: border-box; }
   .upl { border: 1px dashed #999; padding: 10px; margin: 8px 0; }
   .upl img { max-width: 100%; display: block; margin-top: 8px; }
@@ -582,13 +583,13 @@ function zoneMapHtml() {
   var mx = c[1] * Math.PI / 180 * R, my = Math.log(Math.tan(Math.PI / 4 + c[0] * Math.PI / 360)) * R, res = 156543.03392804097 / Math.pow(2, z);
   var bb = [mx - W / 2 * res, my - H / 2 * res, mx + W / 2 * res, my + H / 2 * res].join(',');
   var U = 'https://wms.nlsc.gov.tw/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&STYLES=&SRS=EPSG:3857&WIDTH=' + W + '&HEIGHT=' + H + '&BBOX=' + bb + '&FORMAT=image/png&TRANSPARENT=TRUE&LAYERS=';
-  var st = 'position:absolute;left:0;top:0;width:' + W + 'px;height:' + H + 'px';
+  var st = 'position:absolute;left:0;top:0;width:100%;height:100%';
   var imgs = '<img style="' + st + '" src="' + U + 'EMAP" alt="">' + (layer ? '<img style="' + st + ';opacity:' + (layer === 'LANDSECT' ? 1 : .6) + '" src="' + U + layer + '" alt="">' : '');
   var sel = '<select data-zm="layer">' + ZM_LAYERS.map(function(l) { return '<option value="' + l[0] + '"' + (l[0] === layer ? ' selected' : '') + '>' + l[1] + '</option>'; }).join('') + '</select>';
   var nm = (ZM_LAYERS.filter(function(l) { return l[0] === layer; })[0] || [])[1] || '電子地圖';
   return '<div class="noprint small">圖層：' + sel + '　<a href="#" data-zmz="1">放大</a>　<a href="#" data-zmz="-1">縮小</a>　（顏色對照請看國土測繪中心的圖例）　' +
     '<a href="https://maps.nlsc.gov.tw/" target="_blank" rel="noopener">國土測繪圖資服務雲（查都市／非都市使用分區）</a>　<a href="https://luz.udd.gov.tw/" target="_blank" rel="noopener">全國都市計畫書圖查詢</a></div>' +
-    '<div class="zmap" style="width:' + W + 'px;height:' + H + 'px">' + imgs + '<div class="zpin"></div></div>' +
+    '<div class="zmap">' + imgs + '<div class="zpin"></div></div>' +
     '<div class="small">現況使用圖：' + esc(nm) + '（現況使用，非使用分區）；紅點為物件位置（座標 ' + c[0].toFixed(5) + ', ' + c[1].toFixed(5) + '）；底圖及圖資：內政部國土測繪中心，僅供參考；法定使用分區以使用分區證明為準。</div>';
 }
 document.addEventListener('change', function(e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-zm') === 'layer') { ZM.layer = t.value; attRender_(); } });
