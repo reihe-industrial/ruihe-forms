@@ -27,7 +27,7 @@
   .cover-note { font-size: 13px; text-align: center; margin: 30px 0 14px; color: #333; }
   .cover-co { text-align: center; font-size: 22px; font-weight: 700; margin-top: 90px; }
   table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  th, td { border: 1px solid #888; padding: 4px 6px; vertical-align: top; }
+  th, td { border: 1px solid #888; padding: 4px 6px; vertical-align: top; overflow-wrap: anywhere; word-break: break-all; }
   th { background: #f0f2ec; }
   .kv td:first-child { width: 120px; background: #f7f8f4; font-weight: 700; }
   .cb { cursor: pointer; user-select: none; font-size: 15px; }
@@ -44,6 +44,7 @@
   .lvbox { background: #f3f9ff; border: 1px solid #b8d4ee; border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 13px; }
   .lvt { border-collapse: collapse; margin: 6px 0; } .lvt th, .lvt td { border: 1px solid #ccd; padding: 2px 4px; font-size: 12px; }
   .lvin { font: inherit; font-size: 12px; padding: 1px 3px; border: 1px solid #99a; }
+  .sheet { overflow-wrap: anywhere; }
   .attpage { width: 794px; margin: 12px auto; background: #fff; border: 1px solid var(--line); padding: 16px; text-align: center; box-sizing: border-box; }
   .attpage img { max-width: 100%; max-height: 1060px; }
   .upl { border: 1px dashed #999; padding: 10px; margin: 8px 0; }
@@ -172,12 +173,18 @@ function secIndex() {
     '<h3>【購屋人聲明】購屋人業經解說人詳細解說本不動產說明書，並已確實瞭解其內容無誤</h3><table class="sign">' + rows + '</table>' +
     '<p style="margin-top:14px">買方確認簽章：______________________</p></div>';
 }
+function groupOwners(t) { // 「地號 900：薛**（…）全部；」很多行時，同一位所有權人的地號合併成一行
+  var lines = String(t || '').split(/[；;\n]+/).map(function(x) { return x.trim(); }).filter(Boolean), order = [], map = {}, ok = lines.length > 1;
+  lines.forEach(function(l) { var m = l.match(/^地號\s*([^：:]+)[：:]\s*(.+)$/); if (!m) { ok = false; return; } var k = m[2].trim(); if (!map[k]) { map[k] = []; order.push(k); } map[k].push(m[1].trim()); });
+  if (!ok) return String(t || '');
+  return order.map(function(k) { return '地號 ' + map[k].join('、') + '：' + k + '；'; }).join('\n');
+}
 function secOwner() {
   var addr = D.address || F('案件坐落');
   var land = '<table class="kv"><tr><td>地籍坐落</td><td>' + esc(F('地段+地號') || F('地段')) + '</td></tr>' +
     '<tr><td>面積</td><td>土地面積 ' + esc(F('土地面積(m²)') || '') + (F('土地面積(m²)') ? ' ㎡' : '') + (F('土地面積(坪)') ? '（約 ' + esc(F('土地面積(坪)')) + ' 坪）' : '') + '</td></tr>' +
     '<tr><td>權利範圍</td><td>' + esc(F('產權範圍') || '') + (F('持分比例') ? '　持分比例 ' + esc(F('持分比例')) : '') + '</td></tr>' +
-    '<tr><td>所有權人及持分</td><td class="block">' + esc(F('所有權人及持分')) + '</td></tr>' +
+    '<tr><td>所有權人及持分</td><td class="block">' + esc(groupOwners(F('所有權人及持分'))) + '</td></tr>' +
     '<tr><td>他項權利</td><td class="block">' + esc(F('他項權利') || '（無或未填）') + '</td></tr>' +
     '<tr><td>其他事項</td><td>詳如附件－土地登記謄本</td></tr></table>';
   var bld = '';
@@ -538,6 +545,10 @@ function secCaseDocs() {
       FILES.map(function(f) { return '<div><label><input type="checkbox" data-att="' + esc(f.id) + '"' + (ATT[f.id] ? ' checked' : '') + '> [' + esc(f.kind) + '] ' + esc(f.name) + '</label>' + (ATT[f.id] && ATTIMG[f.id] ? ' <span class="small">（' + ATTIMG[f.id].length + ' 頁）</span>' : '') + '</div>'; }).join('')) +
     (ATT_MSG ? '<div class="err small">' + esc(ATT_MSG) + '</div>' : '') +
     '<div class="small">PDF 每個檔案最多附前 10 頁。</div></div>';
+  if (FILES && FILES.length > 1) {
+    var kinds = []; FILES.forEach(function(f) { if (kinds.indexOf(f.kind) === -1) kinds.push(f.kind); });
+    ctrl = ctrl.replace('<div class="small">PDF 每個檔案', '<div style="margin:6px 0"><a href="#" data-attsel="all">全選</a>　<a href="#" data-attsel="none">全不選</a>　' + kinds.map(function(k) { return '<a href="#" data-attsel="k:' + esc(k) + '">只選「' + esc(k) + '」</a>'; }).join('　') + '</div><div class="small">PDF 每個檔案');
+  }
   var pages = '';
   (FILES || []).forEach(function(f) {
     if (!ATT[f.id] || !ATTIMG[f.id]) return;
@@ -545,6 +556,14 @@ function secCaseDocs() {
   });
   return ctrl + pages;
 }
+document.addEventListener('click', function(e) {
+  var t = e.target; if (!t || !t.getAttribute || !t.getAttribute('data-attsel') || !FILES) return; e.preventDefault();
+  var m = t.getAttribute('data-attsel'), on = function(f) { return m === 'all' ? true : m === 'none' ? false : f.kind === m.slice(2); };
+  var n = FILES.filter(function(f) { return on(f) && !ATTIMG[f.id]; }).length;
+  if (m !== 'none' && n > 15 && !confirm('要讀取 ' + n + ' 個檔案，會需要幾分鐘，列印也會變很多頁。確定嗎？')) return;
+  FILES.forEach(function(f) { ATT[f.id] = on(f); });
+  attLoadSelected(); attRender_();
+});
 document.addEventListener('change', function(e) {
   var t = e.target; if (!t || !t.getAttribute || !t.getAttribute('data-att')) return;
   ATT[t.getAttribute('data-att')] = !!t.checked; attLoadSelected(); attRender_();
