@@ -47,6 +47,8 @@
   .sheet { overflow-wrap: anywhere; }
   .attpage { width: 794px; margin: 12px auto; background: #fff; border: 1px solid var(--line); padding: 16px; text-align: center; box-sizing: border-box; }
   .attpage img { max-width: 100%; max-height: 1060px; }
+  .zmap { position: relative; overflow: hidden; border: 1px solid #888; margin: 6px 0; background: #fff; }
+  .zpin { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 3px solid #d00; border-radius: 50%; background: rgba(255,255,255,.4); box-sizing: border-box; }
   .upl { border: 1px dashed #999; padding: 10px; margin: 8px 0; }
   .upl img { max-width: 100%; display: block; margin-top: 8px; }
   .qn { width: 100%; border: 0; border-bottom: 1px dashed #aaa; font: inherit; font-size: 12px; background: transparent; }
@@ -304,7 +306,7 @@ function secAttach() {
   }
   return '<div class="sheet"><h2>附件</h2>' +
     '<div class="noprint-note noprint">使用分區圖、重要環境設施位置圖請到各自的查詢網站截圖或下載報表後上傳，圖片或 PDF 都可以（PDF 每頁會轉成圖；只在這次列印使用，不會存到系統）。<span id="uplMsg" style="color:#b00">' + esc(UPL_MSG) + '</span>環境設施：<a href="https://www.map8.zone/hbhousing_facility/index.php" target="_blank" rel="noopener">不動產重要設施查詢系統</a>；使用分區圖：台中市都市計畫圖資查詢。</div>' +
-    slot('zone', '使用分區圖', IMG_ZONE) + slot('fac', '重要環境設施位置參考圖（週邊 300 公尺）', IMG_FAC) + '</div>';
+    '<div class="upl"><b>使用分區圖（依物件座標自動產生）</b>' + zoneMapHtml() + '</div>' + slot('zone', '使用分區圖（自己上傳，會接在上面那張後面）', IMG_ZONE) + slot('fac', '重要環境設施位置參考圖（週邊 300 公尺）', IMG_FAC) + '</div>';
 }
 function render() {
   $('root').innerHTML = secCover() + secNotice() + secIndex() + secOwner() + secControl() + secTax() + secStatus() + secPhotos() + secComps() + secAttach() + secCaseDocs();
@@ -568,6 +570,31 @@ document.addEventListener('change', function(e) {
   var t = e.target; if (!t || !t.getAttribute || !t.getAttribute('data-att')) return;
   ATT[t.getAttribute('data-att')] = !!t.checked; attLoadSelected(); attRender_();
 });
+// ---------------- 使用分區圖（國土測繪中心圖磚，瀏覽器直接顯示，不經過我們的後端） ----------------
+var ZM = { z: 17, layer: '' };
+var ZM_LAYERS = [['URBAN', '都市計畫使用分區'], ['nURBAN', '非都市土地使用分區'], ['nURBAN2', '非都市土地使用地類別'], ['DMAPS', '地籍圖（僅供參考）']];
+function zmCoord() { var la = parseFloat(F('座標(緯度)')), lo = parseFloat(F('座標(經度)')); return isFinite(la) && isFinite(lo) ? [la, lo] : null; }
+function zoneMapHtml() {
+  var c = zmCoord();
+  if (!c) return '<div class="small noprint">這件物件沒有座標，沒辦法自動產生使用分區圖，請用下面的欄位上傳圖片。</div>';
+  var layer = ZM.layer || (/非都市/.test(F('都市或非都市計畫')) ? 'nURBAN' : 'URBAN'), z = ZM.z, n = Math.pow(2, z);
+  var fx = (c[1] + 180) / 360 * n, lat = c[0] * Math.PI / 180, fy = (1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * n;
+  var W = 700, H = 460, tx = Math.floor(fx), ty = Math.floor(fy), ox = W / 2 - (fx - tx) * 256, oy = H / 2 - (fy - ty) * 256, tiles = '';
+  var B = 'https://wmts.nlsc.gov.tw/wmts/';
+  for (var dx = -3; dx <= 3; dx++) for (var dy = -2; dy <= 2; dy++) {
+    var L = ox + dx * 256, T = oy + dy * 256;
+    if (L > W || L + 256 < 0 || T > H || T + 256 < 0) continue;
+    var p = '/default/GoogleMapsCompatible/' + z + '/' + (ty + dy) + '/' + (tx + dx), st = 'position:absolute;left:' + Math.round(L) + 'px;top:' + Math.round(T) + 'px;width:256px;height:256px';
+    tiles += '<img style="' + st + '" src="' + B + 'EMAP' + p + '" alt="">' +
+      '<img style="' + st + ';opacity:.7" src="' + B + layer + p + '" alt="" onerror="this.style.display=\'none\'">';
+  }
+  var sel = '<select data-zm="layer">' + ZM_LAYERS.map(function(l) { return '<option value="' + l[0] + '"' + (l[0] === layer ? ' selected' : '') + '>' + l[1] + '</option>'; }).join('') + '</select>';
+  return '<div class="noprint small">圖層：' + sel + '　<a href="#" data-zmz="1">放大</a>　<a href="#" data-zmz="-1">縮小</a>　（圖資來自內政部國土測繪中心，顏色代表的分區請對照該中心的圖例；圖上沒有顏色表示該處沒有這一類圖資）</div>' +
+    '<div class="zmap" style="width:' + W + 'px;height:' + H + 'px">' + tiles + '<div class="zpin"></div></div>' +
+    '<div class="small">使用分區圖：' + esc((ZM_LAYERS.filter(function(l) { return l[0] === layer; })[0] || [])[1] || '') + '；紅點為物件位置（座標 ' + c[0].toFixed(5) + ', ' + c[1].toFixed(5) + '）；底圖及圖資：內政部國土測繪中心，僅供參考，正確分區以使用分區證明為準。</div>';
+}
+document.addEventListener('change', function(e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-zm') === 'layer') { ZM.layer = t.value; attRender_(); } });
+document.addEventListener('click', function(e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-zmz')) { e.preventDefault(); ZM.z = Math.max(14, Math.min(19, ZM.z + parseInt(t.getAttribute('data-zmz'), 10))); attRender_(); } });
 function setDirty(v) { dirty = v; $('stat').textContent = v ? '有尚未儲存的內容' : '已儲存'; }
 $('btnPrint').addEventListener('click', function() { window.print(); });
 $('btnSave').addEventListener('click', function() {
