@@ -684,6 +684,7 @@
           <div class="hint">請填寫委託書上的編號</div>
           <input type="text" data-label="契約編號">
           <div class="hint" id="contractNoNote" style="display:none;"></div>
+          <div class="hint warn-hint" id="contractNoDup" style="display:none;"></div>
         </div>
         <div class="field" id="entrustKindField" style="display:none; grid-column: 1 / -1;">
           <label class="required">委託類別</label>
@@ -1397,6 +1398,38 @@ document.addEventListener('input', function(e) {
   }
 });
 document.addEventListener('change', function(e) { if (e.target && e.target.name === 'contractType') contractNoCheck_(); });
+// 契約編號防重複（115/12/14）：新增物件時，輸入完編號就問後端有沒有人輸入過同一個編號。
+// 只比完整編號，租售並行的「-租」算不同編號。登入過期或連不上就不擋，只是不提示。
+var cnoDup_ = { no: '', msg: '' }, cnoTimer_ = null, cnoSeq_ = 0;
+function cnoDupText_(hits) {
+  return hits.map(function(h) { return '「' + (h.name || '（沒有案名）') + '」（' + (h.type || '') + (h.agents ? '，業務 ' + h.agents : '') + (h.at ? '，' + h.at + ' 輸入' : '') + '）'; }).join('、');
+}
+function cnoQuery_(v) { // → Promise<訊息字串，沒重複就是 ''>
+  var lg = sharedLoginGet_();
+  if (!lg || EDIT_MODE || selectedContractType_() !== '委託' || !/\d{4,}/.test(v)) return Promise.resolve('');
+  var key = v.toUpperCase().replace(/\s+/g, '');
+  if (cnoDup_.no === key) return Promise.resolve(cnoDup_.msg);
+  return runServer('listingCheckContractNo', lg.name, lg.code, v).then(function(res) {
+    var msg = res && res.hits && res.hits.length ? ('這個契約編號已經有人輸入過：' + cnoDupText_(res.hits)) : '';
+    cnoDup_ = { no: key, msg: msg }; return msg;
+  }).catch(function() { return ''; });
+}
+function cnoCheck_() {
+  var inp = document.querySelector('[data-label="契約編號"]'), note = document.getElementById('contractNoDup');
+  if (!inp || !note) return;
+  var v = inp.value.trim(), seq = ++cnoSeq_;
+  if (!v) { note.style.display = 'none'; return; }
+  cnoQuery_(v).then(function(msg) {
+    if (seq !== cnoSeq_) return;
+    note.style.display = msg ? '' : 'none'; note.textContent = msg ? ('❗ ' + msg + '。請確認是不是重複輸入；如果是同一件租售並行，租件的編號後面要加「-租」。') : '';
+  });
+}
+document.addEventListener('input', function(e) {
+  if (e.target && e.target.matches && e.target.matches('[data-label="契約編號"]')) { clearTimeout(cnoTimer_); cnoTimer_ = setTimeout(cnoCheck_, 700); }
+});
+document.addEventListener('change', function(e) {
+  if (e.target && e.target.matches && (e.target.matches('[data-label="契約編號"]') || e.target.name === 'contractType')) { clearTimeout(cnoTimer_); cnoCheck_(); }
+});
 function updateClientRequiredMarks_() {
   var optional = clientInfoOptional_();
   document.querySelectorAll('.client-info-label').forEach(function(l) {
@@ -4506,6 +4539,11 @@ document.getElementById('listingForm').addEventListener('submit', async function
   }
   clearMissingMarks_();
 
+  // 契約編號重複輸入：送出前再問一次（輸入後 0.7 秒內就按送出也不會漏）
+  if (!EDIT_MODE && selectedContractType_() === '委託') {
+    var dupMsg_ = await cnoQuery_(String(fieldValues['契約編號'] || '').trim());
+    if (dupMsg_ && !window.confirm(dupMsg_ + '。\n\n確定不是重複輸入，要繼續送出嗎？\n（租售並行的租件，編號後面要加「-租」）')) return;
+  }
   // 送出前確認摘要
   var fv_ = fieldValues;
   var photoCount_ = uploadItems.filter(function(it) { return !it.keepOriginal; }).length;
