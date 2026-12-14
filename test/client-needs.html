@@ -460,8 +460,8 @@
         <label><input type="radio" name="demandTypeR" value="購買"> 購買</label>
         <label><input type="radio" name="demandTypeR" value="承租"> 承租</label>
         <label><input type="radio" name="demandTypeR" value="皆可"> 皆可</label>
-        <label><input type="radio" name="demandTypeR" value="要出售廠房"> 要出售廠房</label>
-        <label><input type="radio" name="demandTypeR" value="要出租廠房"> 要出租廠房</label>
+        <label><input type="radio" name="demandTypeR" value="要出售廠房"> 要出售物件</label>
+        <label><input type="radio" name="demandTypeR" value="要出租廠房"> 要出租物件</label>
         <label><input type="radio" name="demandTypeR" value="詢問特定物件"> 詢問特定物件</label>
         <label><input type="radio" name="demandTypeR" value="其他"> 其他</label>
       </div>
@@ -989,6 +989,23 @@ function updateDemandTypeFields() {
     lb.textContent = t;
     lb.classList.toggle('required', !isOwner && lb.getAttribute('data-req') === '1');
   });
+  // 要出售/出租（屋主委託）：區塊標題、欄位名稱不要寫「需求」，提示字也改成屋主的說法
+  document.querySelectorAll('.type-block-title, .type-block > .field > label:not(.required)').forEach(function(lb) {
+    if (lb.closest('.buy-field, .rent-field') || lb.children.length) return;
+    if (lb.getAttribute('data-o2') === null) lb.setAttribute('data-o2', lb.textContent);
+    var t = lb.getAttribute('data-o2');
+    if (isOwner) {
+      if (lb.classList.contains('type-block-title')) t = t.replace(/需求$/, '委託條件');
+      else t = t.replace('其他需求', '其他說明').replace('是否需要', '是否有').replace('需求', '');
+    }
+    lb.textContent = t;
+  });
+  var OWN_PH = { houseFloor: '例：5樓、整棟', houseAge: '例：15年', landRoadWidth: '例：臨8米道路' };
+  Object.keys(OWN_PH).forEach(function(id) {
+    var el = document.getElementById(id); if (!el) return;
+    if (el.getAttribute('data-ph0') === null) el.setAttribute('data-ph0', el.placeholder);
+    el.placeholder = isOwner ? OWN_PH[id] : el.getAttribute('data-ph0');
+  });
   document.querySelectorAll('.buy-field').forEach(function(el) { el.style.display = showBuy ? 'block' : 'none'; });
   document.querySelectorAll('.rent-field').forEach(function(el) { el.style.display = showRent ? 'block' : 'none'; });
 }
@@ -1330,7 +1347,7 @@ document.getElementById('submitBtn').addEventListener('click', function() {
   showConfirmDialog_('送出前確認（客需）', [
     ['負責業務', data.business],
     ['客戶', [data.clientName, data.contactPerson, data.contactPhone].filter(Boolean).join('｜')],
-    ['物件／需求', data.propertyTypes + '｜' + data.demandType],
+    ['物件／需求', data.propertyTypes + '｜' + ({ '要出售廠房': '要出售物件', '要出租廠房': '要出租物件' }[data.demandType] || data.demandType)],
     ['需求內容', demandParts_.join('\n')],
     ['目標區域', data.region],
     ['進駐／急迫', [data.moveInTime, data.urgency].filter(Boolean).join('｜')],
