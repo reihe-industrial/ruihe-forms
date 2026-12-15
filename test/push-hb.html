@@ -157,7 +157,12 @@ function mapCase(type, g, withId) {
   if (type !== '土地') {
     add(B, '地上樓層', floorsOf(g('地上樓層')), floorsOf(g('地上樓層')) ? 'auto' : 'manual', floorsOf(g('地上樓層')) ? '' : '平台寫「' + t(g('地上樓層')) + '」，無法轉成數字，請人填');
     add(B, '地下樓層', floorsOf(g('地下樓層')) || '0', 'auto');
-    add(B, '所在樓層（兩個下拉＋文字，都要填）', t(g('所在樓別')), t(g('所在樓別')) ? 'auto' : 'manual', t(g('所在樓別')) ? '' : (type === '廠房' ? '廠房表單沒有所在樓層，請人選' : '平台沒填，請人選'));
+    (function () {
+      var fl = t(g('所在樓別')), up = floorsOf(g('地上樓層'));
+      if (fl) add(B, '所在樓層（兩個下拉＋文字，都要填）', fl, 'auto');
+      else if (up) add(B, '所在樓層（兩個下拉＋文字，都要填）', '1～' + up, 'auto', '平台沒有所在樓層，預設 1～地上樓層，請確認');
+      else add(B, '所在樓層（兩個下拉＋文字，都要填）', '', 'manual', '平台沒填，地上樓層也無法轉成數字，請人選');
+    })();
   }
 
   /* 價格與面積 */
@@ -239,18 +244,20 @@ function renderTabs() {
 function colIdx(c) { return cur().columns.indexOf(c); }
 function renderList() {
   var T = cur(), q = t($('q').value).toLowerCase(), ci = function(n) { return T.columns.indexOf(n); };
-  var html = '', shown = 0;
+  var html = '', shown = 0, oral = 0;
   T.rows.forEach(function(r, i) {
     var cno = t(r[ci('契約編號')]), nm = t(r[ci('案名')]), biz = t(r[ci('主要業務名稱')]);
+    if (cno === '口約') { oral++; return; }   // 口約不拋轉
     if (q && (cno + nm + biz).toLowerCase().indexOf(q) === -1) return;
     if (shown++ > 150) return;
     html += '<div class="item" data-i="' + i + '"><b>' + esc(cno) + '</b> ' + esc(nm) + ' <small>' + esc(biz) + ' ｜ ' + esc(t(r[ci('委託種類')])) + '</small></div>';
   });
-  $('list').innerHTML = html || '<div class="item">沒有符合的案件</div>';
+  $('list').innerHTML = (html || '<div class="item">沒有符合的案件</div>') + (oral ? '<div class="item" style="color:#888;cursor:default">口約 ' + oral + ' 件不拋轉，已不列出</div>' : '');
 }
 function show(i) {
   var T = cur(), r = T.rows[i]; picked = i;
   var g = function(n) { var k = T.columns.indexOf(n); return k === -1 ? '' : r[k]; };
+  if (t(g('契約編號')) === '口約') { $('out').hidden = true; return; }   // 口約不拋轉
   var res = mapCase(tab, g, $('idChk').checked);
   $('out').hidden = false;
   $('caseTitle').textContent = t(g('契約編號')) + '　' + t(g('案名'));
