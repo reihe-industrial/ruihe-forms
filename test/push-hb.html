@@ -226,7 +226,18 @@ function mapCase(type, g, withId) {
   })();
   add(D, '地板（小窗）', '', 'manual', '平台沒有這欄，請人選');
   if (type === '房屋') { var mo = hbPick(g('管理方式'), HB_MO); add(D, '管理方式（小窗）', mo.join('、'), mo.length ? 'popup' : 'manual', mo.length ? '平台寫「' + t(g('管理方式')) + '」，請確認' : (t(g('管理方式')) ? '平台寫「' + t(g('管理方式')) + '」，住商選項對不上，請人選' : '平台沒填，請人選')); }
-  add(D, '備註', [t(g('特色說明')), t(g('其他備註說明'))].filter(Boolean).join('\n').slice(0, 200), 'auto', '訴求重點每則限 20 字，由人改寫');
+  (function () {   // 訴求重點：把特色說明依標點切成短句，每則 ≤20 字，最多 5 則；太長的短句不放，留在備註
+    var cl = t(g('特色說明')).split(/[，,、。；;！!？?\n\r]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    var lines = [], skipped = 0;
+    cl.forEach(function (c) {
+      if (c.length > 20) { skipped++; return; }
+      var last = lines.length - 1;
+      if (last >= 0 && (lines[last] + '，' + c).length <= 20) lines[last] += '，' + c;
+      else if (lines.length < 5) lines.push(c);
+    });
+    for (var i = 0; i < 5; i++) add(D, '訴求重點' + (i + 1), lines[i] || '', lines[i] ? 'auto' : 'manual', lines[i] ? '由特色說明依標點拆出（≤20 字），請看語意是否順' : (i === 0 && skipped ? '特色說明的句子都超過 20 字，請人改寫' : '特色說明拆不出更多句，可留空'));
+  })();
+  add(D, '備註', [t(g('特色說明')), t(g('其他備註說明'))].filter(Boolean).join('\n'), 'auto', '特色說明＋其他備註說明，全文帶入');
 
   /* 委託人 */
   add(E, '委託人姓名', t(g('委託人姓名')), 'auto', '多位以「、」分開，一人一組');
