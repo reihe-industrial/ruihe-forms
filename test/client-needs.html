@@ -113,6 +113,7 @@
     .range-row input { flex: 1 1 0; min-width: 0; }
     .range-row span { color: var(--muted); font-size: 13.5px; flex: 0 0 auto; }
     .range-row .range-unit { min-width: 1.5em; }
+    .range-row .range-unit-sel { flex: 0 0 auto; width: auto; min-width: 5.5em; height: 40px; padding: 0 6px; font-size: 14px; }
 
     .checkbox-group { display: flex; flex-wrap: wrap; gap: 8px 6px; }
     .checkbox-group label {
@@ -499,9 +500,9 @@
     <div class="type-block" id="factoryBlock">
       <div class="type-block-title">廠房需求</div>
       <div class="field buy-field"><label class="required">廠房需求坪數</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="factoryAreaBuyMin" placeholder="最少" aria-label="最少"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="factoryAreaBuyMax" placeholder="最多" aria-label="最多"><span class="range-unit">坪</span></div></div>
-      <div class="field buy-field"><label>廠房總價(萬元)</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="factoryPriceBuyMin" placeholder="最低" aria-label="最低"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="factoryPriceBuyMax" placeholder="最高" aria-label="最高"><span class="range-unit">萬</span></div></div>
+      <div class="field buy-field"><label>廠房總價</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="factoryPriceBuyMin" placeholder="最低" aria-label="最低"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="factoryPriceBuyMax" placeholder="最高" aria-label="最高"><select class="range-unit-sel" id="factoryPriceBuyUnit" aria-label="單位"><option value="萬">萬</option><option value="億">億</option><option value="元">元</option></select></div></div>
       <div class="field rent-field"><label class="required">廠房需求坪數(承租)</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="factoryAreaRentMin" placeholder="最少" aria-label="最少"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="factoryAreaRentMax" placeholder="最多" aria-label="最多"><span class="range-unit">坪</span></div></div>
-      <div class="field rent-field"><label>廠房租金(元/坪/月)</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="factoryRentMin" placeholder="最低" aria-label="最低"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="factoryRentMax" placeholder="最高" aria-label="最高"><span class="range-unit">元/坪/月</span></div></div>
+      <div class="field rent-field"><label>廠房租金</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="factoryRentMin" placeholder="最低" aria-label="最低"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="factoryRentMax" placeholder="最高" aria-label="最高"><select class="range-unit-sel" id="factoryRentUnit" aria-label="單位"><option value="元/坪/月">元/坪/月</option><option value="元/坪/年">元/坪/年</option></select></div></div>
       <div class="field rent-field"><label>廠房預計租期</label><input type="text" id="factoryRentTerm" placeholder="例：3年"></div>
       <div class="field">
         <label>土地坪數需求</label>
@@ -558,9 +559,9 @@
     <div class="type-block" id="landBlock">
       <div class="type-block-title">土地需求</div>
       <div class="field buy-field"><label class="required">土地需求面積(坪)</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="landAreaBuyMin" placeholder="最少" aria-label="最少"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="landAreaBuyMax" placeholder="最多" aria-label="最多"><span class="range-unit">坪</span></div></div>
-      <div class="field buy-field"><label>土地總價(萬元)</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="landPriceBuyMin" placeholder="最低" aria-label="最低"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="landPriceBuyMax" placeholder="最高" aria-label="最高"><span class="range-unit">萬</span></div></div>
+      <div class="field buy-field"><label>土地總價</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="landPriceBuyMin" placeholder="最低" aria-label="最低"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="landPriceBuyMax" placeholder="最高" aria-label="最高"><select class="range-unit-sel" id="landPriceBuyUnit" aria-label="單位"><option value="萬">萬</option><option value="億">億</option><option value="元">元</option></select></div></div>
       <div class="field rent-field"><label class="required">土地需求面積(承租)(坪)</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="landAreaRentMin" placeholder="最少" aria-label="最少"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="landAreaRentMax" placeholder="最多" aria-label="最多"><span class="range-unit">坪</span></div></div>
-      <div class="field rent-field"><label>土地租金(元/坪/月)</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="landRentMin" placeholder="最低" aria-label="最低"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="landRentMax" placeholder="最高" aria-label="最高"><span class="range-unit">元/坪/月</span></div></div>
+      <div class="field rent-field"><label>土地租金</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="landRentMin" placeholder="最低" aria-label="最低"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="landRentMax" placeholder="最高" aria-label="最高"><select class="range-unit-sel" id="landRentUnit" aria-label="單位"><option value="元/坪/月">元/坪/月</option><option value="元/坪/年">元/坪/年</option></select></div></div>
       <div class="field rent-field"><label>土地預計租期</label><input type="text" id="landRentTerm" placeholder="例：3年"></div>
       <div class="field">
         <label>地形需求</label>
@@ -586,9 +587,9 @@
     <div class="type-block" id="houseBlock">
       <div class="type-block-title">房屋需求</div>
       <div class="field buy-field"><label class="required">房屋需求坪數</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="houseAreaBuyMin" placeholder="最少" aria-label="最少"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="houseAreaBuyMax" placeholder="最多" aria-label="最多"><span class="range-unit">坪</span></div></div>
-      <div class="field buy-field"><label>房屋總價(萬元)</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="housePriceBuyMin" placeholder="最低" aria-label="最低"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="housePriceBuyMax" placeholder="最高" aria-label="最高"><span class="range-unit">萬</span></div></div>
+      <div class="field buy-field"><label>房屋總價</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="housePriceBuyMin" placeholder="最低" aria-label="最低"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="housePriceBuyMax" placeholder="最高" aria-label="最高"><select class="range-unit-sel" id="housePriceBuyUnit" aria-label="單位"><option value="萬">萬</option><option value="億">億</option><option value="元">元</option></select></div></div>
       <div class="field rent-field"><label class="required">房屋需求坪數(承租)</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="houseAreaRentMin" placeholder="最少" aria-label="最少"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="houseAreaRentMax" placeholder="最多" aria-label="最多"><span class="range-unit">坪</span></div></div>
-      <div class="field rent-field"><label>房屋租金(元/月)</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="houseRentMin" placeholder="最低" aria-label="最低"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="houseRentMax" placeholder="最高" aria-label="最高"><span class="range-unit">元/月</span></div></div>
+      <div class="field rent-field"><label>房屋租金</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="houseRentMin" placeholder="最低" aria-label="最低"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="houseRentMax" placeholder="最高" aria-label="最高"><select class="range-unit-sel" id="houseRentUnit" aria-label="單位"><option value="元/月">元/月</option><option value="萬元/月">萬元/月</option><option value="元/年">元/年</option></select></div></div>
       <div class="field rent-field"><label>房屋預計租期</label><input type="text" id="houseRentTerm" placeholder="例：1年"></div>
       <div class="field">
         <label>需求房型</label>
@@ -905,10 +906,18 @@ function rangeInputNum_(el) {
   var n = parseFloat(v);
   return isNaN(n) ? NaN : n;
 }
+// 總價、租金可以自選單位：存進試算表一律換算成「萬」「元/坪/月」「元/月」
+var RANGE_UNIT_FACTOR_ = { '萬': 1, '億': 10000, '元': 0.0001, '元/坪/月': 1, '元/坪/年': 1 / 12, '元/月': 1, '萬元/月': 10000, '元/年': 1 / 12 };
+function rangeUnitFactor_(id) {
+  var u = document.getElementById(id + 'Unit');
+  var f = u ? RANGE_UNIT_FACTOR_[u.value] : 1;
+  return f === undefined ? 1 : f;
+}
 function getRangeValue_(id) {
   var lo = rangeInputNum_(document.getElementById(id + 'Min'));
   var hi = rangeInputNum_(document.getElementById(id + 'Max'));
-  return formatRange_(isNaN(lo) ? null : lo, isNaN(hi) ? null : hi);
+  var f = rangeUnitFactor_(id);
+  return formatRange_(isNaN(lo) || lo === null ? null : lo * f, isNaN(hi) || hi === null ? null : hi * f);
 }
 // 回傳有問題的欄位（格式同必填檢查：「標題（說明）」）；隱藏的欄位不檢查
 function checkRangeInputs_() {
@@ -981,7 +990,7 @@ function updateDemandTypeFields() {
   document.getElementById('regionLabel').classList.toggle('required', !noProp);
   document.getElementById('finalNoteLabel').classList.toggle('required', isOther);
   // 要出售/出租廠房：坪數、價格欄位標題改成「委託條件」；其他類型還原
-  var OWN_LABELS = [['需求坪數(承租)', '委託坪數(出租)'], ['需求面積(承租)(坪)', '委託面積(出租)(坪)'], ['需求坪數', '委託坪數(出售)'], ['需求面積(坪)', '委託面積(出售)(坪)'], ['總價(萬元)', '委託總價(萬元)'], ['租金(', '委託租金(']];
+  var OWN_LABELS = [['需求坪數(承租)', '委託坪數(出租)'], ['需求面積(承租)(坪)', '委託面積(出租)(坪)'], ['需求坪數', '委託坪數(出售)'], ['需求面積(坪)', '委託面積(出售)(坪)'], ['總價', '委託總價'], ['租金', '委託租金']];
   document.querySelectorAll('.buy-field > label, .rent-field > label').forEach(function(lb) {
     if (lb.getAttribute('data-orig') === null) { lb.setAttribute('data-orig', lb.textContent); lb.setAttribute('data-req', lb.classList.contains('required') ? '1' : ''); }
     var t = lb.getAttribute('data-orig');
@@ -1918,6 +1927,7 @@ function fillNeedsForm_(d) {
    ['houseParking', 'houseParking'], ['moveInTimeSelect', 'moveInTime'], ['urgencySelect', 'urgency'],
    ['seenOthersSelect', 'seenOthers'], ['competitorSelect', 'competitor'], ['callResultSelect', 'callResult'], ['recordTypeSelect', 'recordType']].forEach(function(p) { setSelectOrOther_(p[0], null, d[p[1]]); });
   RANGE_INPUTS_.forEach(function(r) {
+    var ue = document.getElementById(r.id + 'Unit'); if (ue) ue.selectedIndex = 0; // 從試算表讀回來的一律是標準單位
     var p = parseRangeText_(d[r.id], r.kind, false);
     if (!p.ok) return;
     if (p.min !== null) document.getElementById(r.id + 'Min').value = p.min;

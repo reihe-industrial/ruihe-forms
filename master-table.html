@@ -580,7 +580,7 @@ function cLoad() {
   }).catch(function(err) { $('cResults').innerHTML = '<div class="empty">讀不到客需總表：' + esc(err.message || '') + '（客需後端要部署新版本）</div>'; });
 }
 var cOpen = {};
-var C_KEY_ = ['填表日期', '負責業務', '客戶身份', '公司／客戶名稱', '聯絡人與職稱', '聯絡電話', '物件類型', '需求類型', '目標區域', '客戶急迫程度'];
+var C_KEY_ = ['填表日期', '負責業務', '客戶身份', '公司／客戶名稱', '聯絡人與職稱', '聯絡電話', '物件類型', '需求類型', '目標區域', '紀錄類型'];
 var C_NEED_ = [['廠房需求坪數', '廠房', '坪'], ['廠房總價(萬元)', '廠房預算', '萬'], ['廠房需求坪數(承租)', '廠房承租', '坪'], ['廠房租金(元/坪/月)', '廠房租金', '元/坪/月'],
   ['土地需求面積(坪)', '土地', '坪'], ['土地總價(萬元)', '土地預算', '萬'], ['土地需求面積(承租)(坪)', '土地承租', '坪'], ['土地租金(元/坪/月)', '土地租金', '元/坪/月'],
   ['房屋需求坪數', '房屋', '坪'], ['房屋總價(萬元)', '房屋預算', '萬'], ['房屋需求坪數(承租)', '房屋承租', '坪'], ['房屋租金(元/月)', '房屋租金', '元/月']];
@@ -601,9 +601,9 @@ function cRender() {
   var keyIdx = C_KEY_.map(ci).filter(function(i) { return i !== -1; });
   var needIdx = C_NEED_.map(function(n) { return ci(n[0]); });
   var used = keyIdx.concat(needIdx.filter(function(i) { return i !== -1; }));
-  var NW = ['填表日期', '負責業務', '客戶身份', '物件類型', '需求類型', '客戶急迫程度', '聯絡電話'];
+  var NW = ['填表日期', '負責業務', '客戶身份', '物件類型', '需求類型', '紀錄類型', '聯絡電話'];
   var cls = function(i) { return NW.indexOf(cols[i]) !== -1 ? ' class="nw"' : (cols[i] === '目標區域' ? ' class="area"' : ''); };
-  var head = keyIdx.map(function(i) { return '<th' + cls(i) + '>' + esc(cols[i] === '客戶急迫程度' ? '急迫程度' : cols[i]) + '</th>'; }).join('') + '<th class="need">需求</th><th></th>';
+  var head = keyIdx.map(function(i) { return '<th' + cls(i) + '>' + esc(cols[i]) + '</th>'; }).join('') + '<th class="need">需求</th><th></th>';
   var body = list.map(function(x) {
     var need = C_NEED_.map(function(n, j) { var v = needIdx[j] === -1 ? '' : String(x.r[needIdx[j]] || '').trim(); return v ? n[1] + ' ' + v + (/[坪萬元]/.test(v) ? '' : n[2]) : ''; }).filter(Boolean).join('、');
     var open = !!cOpen[x.k];
