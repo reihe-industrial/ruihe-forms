@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>拋轉住商（測試）｜瑞禾業務系統</title>
+<style>
+* { box-sizing: border-box; }
+:root { --ink:#1c2b22; --muted:#66776c; --paper:#f3f1e9; --card:#fff; --line:#dfe2d7; --brand:#2f6f4e; --brand-soft:#e9f1ec; --danger:#a3352c; --warn:#8a5300; --warn-soft:#fff1dc; }
+body { font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif; background:var(--paper); margin:0; padding:20px 16px 60px; color:var(--ink); line-height:1.5; }
+.container { max-width:1100px; margin:0 auto; }
+h1 { font-size:20px; margin:0 0 4px; } .sub { color:var(--muted); font-size:13.5px; margin:0 0 14px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+.bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+button, select, input { font:inherit; }
+.tabbtn { padding:6px 14px; border-radius:999px; border:1px solid var(--line); background:#fff; cursor:pointer; font-weight:600; }
+.tabbtn.on { background:var(--brand); border-color:var(--brand); color:#fff; }
+input[type=search] { flex:1; min-width:200px; padding:7px 10px; border:1px solid var(--line); border-radius:8px; }
+.list { max-height:260px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+.item { padding:8px 12px; border-bottom:1px solid var(--line); cursor:pointer; font-size:14px; }
+.item:hover { background:var(--brand-soft); } .item.on { background:var(--brand-soft); font-weight:600; }
+.item small { color:var(--muted); }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--muted); font-weight:600; font-size:12.5px; }
+.g td { background:#f6f6ef; font-weight:700; }
+.b { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; }
+.b.auto { background:#e3f2e8; color:#1e4a32; } .b.popup { background:#e6ecf4; color:#3d5a80; }
+.b.manual { background:var(--warn-soft); color:var(--warn); } .b.skip { background:#eee; color:#666; }
+.v { word-break:break-all; } .note { color:var(--muted); font-size:12.5px; }
+.empty { color:#aaa; }
+textarea { width:100%; height:180px; font-family:monospace; font-size:12px; border:1px solid var(--line); border-radius:8px; padding:8px; }
+.btn { padding:8px 16px; border-radius:8px; border:1px solid var(--brand); background:var(--brand); color:#fff; font-weight:600; cursor:pointer; }
+.btn.line { background:#fff; color:var(--brand); }
+.msg { padding:10px 12px; border-radius:8px; background:var(--warn-soft); color:var(--warn); font-size:14px; }
+.warns li { color:var(--danger); font-size:14px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>拋轉住商（測試站）</h1>
+  <p class="sub">選一個案件，看會怎麼填進住商新增表單。這個頁面只產生資料，不會碰住商；身分證字號預設不帶出，勾選才會帶。只有秘書、管理員看得到。</p>
+  <div id="gate" class="msg" hidden></div>
+  <div id="main" hidden>
+    <div class="card">
+      <div class="bar" id="tabs"></div>
+      <div class="bar"><input type="search" id="q" placeholder="搜尋契約編號、案名、業務"><button class="tabbtn" id="reload">重新讀取</button></div>
+      <div id="status" class="note"></div>
+      <div class="list" id="list"></div>
+    </div>
+    <div id="out" hidden>
+      <div class="card"><b id="caseTitle"></b><ul class="warns" id="warns"></ul>
+        <div class="note">
+          <span class="b auto">自動</span> 外掛直接填
+          <span class="b popup">小窗</span> 外掛開小窗，名稱完全對上才選
+          <span class="b manual">人</span> 留空，由人處理
+          <span class="b skip">不填</span> 不碰
+        </div>
+      </div>
+      <div class="card"><table><thead><tr><th style="width:26%">住商欄位</th><th>要填的值</th><th style="width:70px">類別</th><th style="width:28%">說明</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="card"><div class="bar"><label><input type="checkbox" id="idChk"> 連身分證字號一起帶入</label><button class="btn" id="copy">複製給外掛用的資料</button><span class="note" id="copyMsg"></span></div>
+        <textarea id="json" readonly></textarea></div>
+    </div>
+  </div>
+</div>
+<script type="application/json" id="hbPayload">{}</script>
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycbx8cp8ArkFb4RXXom9UCR2cAqc8MdU6AZlBznwkSx34tQoYR2xEH0I1oJzouip-fyJJQw/exec';
+var $ = function(id) { return document.getElementById(id); };
+var auth = null, data = null, tab = '', picked = null;
+var NAME_ALIAS = { '曾甄茹': '曾沐涵' };            // 平台姓名 → 住商姓名
+var SQM = 3.3058;                                    // 1 坪 = 3.3058 m²
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function t(v) { return String(v == null ? '' : v).trim(); }
+
+/* ---------- 轉換 ---------- */
+function rocToDate(s) {                              // 115年10月21日 / 2026/9/9 → 2026/10/21
+  s = t(s); if (!s) return '';
+  var m = s.match(/^(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})/); if (m) return (+m[1] + 1911) + '/' + p2(m[2]) + '/' + p2(m[3]);
+  m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/); if (m) return m[1] + '/' + p2(m[2]) + '/' + p2(m[3]);
+  return '';
+}
+function p2(n) { n = String(n); return n.length < 2 ? '0' + n : n; }
+function toPing(m2) { var n = parseFloat(String(m2).replace(/,/g, '')); return isFinite(n) && n > 0 ? String(Math.round(n / SQM * 10000) / 10000) : ''; }
+function priceWan(s) {                               // 31680萬 / 2.5億 / 19000 → 萬（數字）
+  s = t(s).replace(/,/g, ''); if (!s) return '';
+  var m = s.match(/^([\d.]+)\s*(億|萬|元)?/); if (!m) return '';
+  var n = parseFloat(m[1]); if (!isFinite(n)) return '';
+  if (m[2] === '億') n *= 10000; else if (m[2] === '元') n /= 10000;
+  return String(Math.round(n * 100) / 100);
+}
+function intOf(s) { var m = t(s).match(/\d+/); return m ? m[0] : ''; }
+function splitNames(s) { return t(s).split(/[、，,；;\s]+/).filter(Boolean); }
+function parseLots(s) {                              // 光隆段123；鳳凰段189 / 自治段367,368 / 上林段36-1、36-2
+  var out = [], seg = '';
+  t(s).split(/[；;、,，]/).forEach(function(tok) {
+    tok = tok.trim(); if (!tok) return;
+    var m = tok.match(/^(.*?段)\s*(\d[\d\-]*)$/);
+    if (m) { seg = m[1]; out.push({ seg: seg, no: m[2] }); }
+    else if (/^\d[\d\-]*$/.test(tok) && seg) out.push({ seg: seg, no: tok });
+  });
+  return out;
+}
+function floorsOf(s) { var n = intOf(s); return n; }
+
+/* ---------- 對照 ---------- */
+function mapCase(type, g, withId) {
+  var rows = [], warns = [];
+  var isRent = /租/.test(g('委託種類'));
+  function add(group, label, value, kind, note) { rows.push({ group: group, label: label, value: value, kind: kind, note: note || '' }); }
+  var A = '業務與契約', B = '物件基本', C = '價格與面積', D = '環境與設施', E = '委託人';
+
+  /* 業務 */
+  var names = splitNames(g('主要業務名稱')).map(function(n) { return { n: n, r: '' }; });
+  var main = splitNames(g('主要業務名稱')), mainR = splitNames(g('主要業務人員比例'));
+  var sec = splitNames(g('次要業務名稱')), secR = splitNames(g('次要業務人員比例'));
+  var biz = [];
+  main.forEach(function(n, i) { biz.push({ name: n, ratio: mainR[i] || (main.length === 1 ? mainR[0] : '') }); });
+  sec.forEach(function(n, i) { biz.push({ name: n, ratio: secR[i] || (sec.length === 1 ? secR[0] : '') }); });
+  biz = biz.filter(function(b) { return b.ratio !== '0'; }).slice(0, 5).map(function(b) { return { name: NAME_ALIAS[b.name] || b.name, ratio: b.ratio, platformName: b.name }; });
+  var sum = biz.reduce(function(a, b) { return a + (parseFloat(b.ratio) || 0); }, 0);
+  if (!biz.length) warns.push('沒有業務人員');
+  else if (sum !== 100) warns.push('業務比率加總是 ' + sum + '，不是 100，外掛不會硬填，請先確認');
+  add(A, '業務人員（住商共 5 列，外掛先全部清空再填）', biz.map(function(b) { return b.name + ' ' + b.ratio + '%'; }).join('、'), 'auto', '姓名要和住商下拉完全相同；曾甄茹→曾沐涵');
+
+  var cno = t(g('契約編號')), cOk = /^[A-Za-z]\d{5,}$/.test(cno);
+  add(A, '委託約編號（小窗）', cno, cOk ? 'popup' : 'manual', cOk ? '只能在小窗選，且要是承辦人自己持有的那一本；' + (isRent ? '租案 B／T 開頭' : '售案 A／P／R／W／X／Z 開頭') : '「' + (cno || '空白') + '」不是合約書編號，不能選，請人處理');
+  if (!cOk) warns.push('契約編號「' + (cno || '空白') + '」不是合約書編號，住商要先有合約書才能建檔');
+  add(A, '委託起日', rocToDate(g('合約起始')), 'auto', '日曆欄位，外掛要實測寫入方式');
+  add(A, '委託迄日', rocToDate(g('合約到期')), 'auto');
+  add(A, '佣金 %', isRent ? '' : t(g('服務費')), isRent ? 'manual' : 'auto', isRent ? '租案無佣金欄位' : '平台 4 ＝ 4%');
+
+  /* 物件基本 */
+  var anm = t(g('案名'));
+  add(B, '案名', anm, 'auto'); add(B, '廣告案名', anm, 'auto');
+  var comm = t(g('社區大樓名稱'));
+  if (comm) add(B, '社區／大樓／新建案（小窗）', comm, 'popup', '關鍵字搜尋，唯一符合才選');
+  var addr = t(g('詳細地址')) || t(g('案件坐落'));
+  add(B, '建物門牌（小窗）', addr, type === '土地' ? 'manual' : 'popup', type === '土地' ? '純土地用「土地座落」小窗，由人處理' : '用地址小窗逐段選，選不到就留空');
+  var lots = parseLots(g('地段+地號')), blds = parseLots(g('地段+建號'));
+  add(B, '地段（段名，小窗）', lots.length ? lots[0].seg : t(g('地段')), 'popup', '小窗只能選到段名，小段與地號另欄輸入');
+  add(B, '地號（土地頁，每列一筆）', lots.map(function(l) { return l.seg + l.no; }).join('、'), 'auto', '住商要先有地號才存得下去');
+  add(B, '建號（每筆一格，超過兩筆按「其他」）', blds.map(function(l) { return l.seg + l.no; }).join('、'), type === '土地' ? 'skip' : 'auto');
+  add(B, '經緯度', t(g('座標(緯度)')) && t(g('座標(經度)')) ? t(g('座標(緯度)')) + ' , ' + t(g('座標(經度)')) : '', 'auto');
+  var cat = type === '廠房' ? 'K.廠房' : type === '土地' ? 'I.土地' : (isRent ? 'O.住宅(整層住宅)' : 'O.住宅');
+  add(B, '物件類別（小窗）', cat, 'popup', isRent && type === '房屋' ? '租案要判斷整層住宅／分租套房／雅房，請人確認' : '');
+  var bt = t(g('建物類別')), typeMap = { '別墅': 'E.別墅', '透天': 'G.透天厝', '透天厝': 'G.透天厝', '大樓': 'B.大樓', '華廈': 'A.華廈', '公寓': 'C.公寓' };
+  add(B, '物件型式（小窗）', type === '房屋' ? (typeMap[bt] || '') : 'O.其他', type === '房屋' && !typeMap[bt] ? 'manual' : 'popup', type === '房屋' ? '' : '廠房、土地選 O.其他（尚未實測）');
+  if (type === '土地') add(B, '土地類別', t(g('土地類型')), 'auto', '住宅用地／商業用地／工業用地／建地／農地…下拉，對不上留空');
+  add(B, '法定用途', t(g('主要用途')), 'auto', '自由輸入，來源是謄本');
+  var lay = t(g('物件格局')), lm = lay.match(/(\d+)\s*房\s*(\d+)\s*廳\s*(\d+)\s*衛/);
+  if (type === '房屋') add(B, '格局（房／廳／衛）', lm ? lm[1] + ' 房 ' + lm[2] + ' 廳 ' + lm[3] + ' 衛' : lay, lm ? 'auto' : 'manual');
+  if (type !== '土地') {
+    add(B, '地上樓層', floorsOf(g('地上樓層')), floorsOf(g('地上樓層')) ? 'auto' : 'manual', floorsOf(g('地上樓層')) ? '' : '平台寫「' + t(g('地上樓層')) + '」，無法轉成數字，請人填');
+    add(B, '地下樓層', floorsOf(g('地下樓層')) || '0', 'auto');
+    add(B, '所在樓層（兩個下拉＋文字，都要填）', t(g('所在樓別')), t(g('所在樓別')) ? 'auto' : 'manual');
+  }
+
+  /* 價格與面積 */
+  var tp = priceWan(g('總價'));
+  if (isRent) {
+    add(C, '月租（萬）', tp, 'auto', '租案不填委託總價／行情價／佣金'); add(C, '押金（萬）', priceWan(g('押金')), 'auto');
+  } else {
+    add(C, '委託總價（萬）', tp, 'auto'); add(C, '行情價（萬）', tp, 'auto', '行情價＝委託價');
+    add(C, '底價（萬）', priceWan(g('底價(萬)')), 'auto');
+  }
+  if (type !== '土地') {
+    add(C, '主建物面積（坪）', toPing(g('主建物面積(m²)')), 'auto', '依謄本，m²÷3.3058');
+    add(C, '附屬建物面積（坪）', toPing(g('附屬建物面積(m²)')), 'auto');
+    if (type === '房屋') add(C, '公共面積（坪）', toPing(g('共同使用面積(m²)')), 'auto');
+  }
+  add(C, '土地面積／地坪（坪）', toPing(g('土地面積(m²)')), 'auto');
+  add(C, '建築完成日', type === '土地' ? '' : rocToDate(g('建築完成日')), type === '土地' ? 'skip' : 'auto', '與謄本不一致時以謄本為準');
+  var st = t(g('使用狀態')), stMap = { '空置': '空屋', '自用': '自用', '自住': '自住', '出租': '出租', '空地': '空地' };
+  add(C, '現況', stMap[st] || '', stMap[st] ? 'auto' : 'manual', stMap[st] ? '平台「' + st + '」→ 住商「' + stMap[st] + '」' : '對不上，請人選');
+
+  /* 環境 */
+  var zone = t(g('使用分區'));
+  add(D, '都計使用分區／使用地類別（小窗）', zone.replace(/^(都計|非都)-/, ''), zone ? 'popup' : 'manual', '去掉「都計-」「非都-」前綴後，要和小窗名稱完全一樣才選');
+  add(D, '面臨路寬', t(g('面臨路寬')), 'auto'); add(D, '建蔽率', t(g('建蔽率')), 'auto'); add(D, '容積率', t(g('容積率')), 'auto');
+  add(D, '面寬／深度', [t(g('基地面寬')), t(g('基地深度'))].filter(Boolean).join(' ／ '), 'auto');
+  if (type !== '土地') {
+    var pk = t(g('有無車位'));
+    add(D, '車位 無／有', pk, pk ? 'auto' : 'manual');
+    if (pk === '有') {
+      add(D, '車位數量', t(g('車位數量')), 'auto');
+      add(D, '車位私有／公有（必選）', t(g('車位產權')), t(g('車位產權')) ? 'auto' : 'manual', '不能留空');
+      add(D, '停車方式（小窗，只選前 6 項）', t(g('停車方式')), 'popup', '平面、平面-機械、坡道平面車位、坡道機械車位、機械平面車位、機械-機械；對不上留空');
+    }
+    add(D, '座向', t(g('建物朝向')), 'auto');
+  }
+  add(D, '學校、公園綠地、醫院、生活圈', '', 'manual', '第一版留空');
+  add(D, '外觀建材、主要建材、地板', '', 'manual', '依謄本，第一版留空');
+  add(D, '備註', [t(g('特色說明')), t(g('其他備註說明'))].filter(Boolean).join('\n').slice(0, 200), 'auto', '訴求重點每則限 20 字，由人改寫');
+
+  /* 委託人 */
+  add(E, '委託人姓名', t(g('委託人姓名')), 'auto', '多位以「、」分開，一人一組');
+  add(E, '電話', t(g('委託人連絡電話')), 'auto');
+  var ids = splitNames(g('身份證字號或統編')), nms = splitNames(g('委託人姓名'));
+  if (withId) {
+    add(E, '身分證字號／統編', ids.join('、'), ids.length ? 'auto' : 'manual', ids.length ? '與上面姓名同順序，一人一格' : '平台沒有，請人補');
+    if (ids.length && ids.length !== nms.length) warns.push('委託人 ' + nms.length + ' 位，身分證 ' + ids.length + ' 筆，數量對不上，外掛不會填身分證');
+  } else add(E, '身分證字號', '', 'skip', '沒有勾選「連身分證一起帶入」，所以不帶出');
+  add(E, '戶籍地址、通訊地址、客戶來源', '', 'manual');
+  add(E, '謄本維護', '', 'skip', '由承辦人自己上傳');
+  add(E, '儲存／確定', '', 'skip', '外掛不會按');
+
+  return { rows: rows, warns: warns, biz: biz };
+}
+
+/* ---------- 畫面 ---------- */
+function login() {
+  try { auth = JSON.parse(localStorage.getItem('ruihe_login_v1') || 'null'); } catch (e) { auth = null; }
+  var gate = $('gate');
+  if (!auth || !auth.name || !auth.code) { gate.hidden = false; gate.textContent = '請先到首頁登入。'; return false; }
+  if (auth.role !== '秘書' && auth.role !== '管理員') { gate.hidden = false; gate.textContent = '這個頁面只有秘書、管理員可以用。'; return false; }
+  $('main').hidden = false; return true;
+}
+function load() {
+  $('status').textContent = '讀取中…';
+  fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: 'masterTableGet', args: [auth.name, auth.code, ''] }) })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+      if (!res.ok) throw new Error(res.message || '系統發生錯誤');
+      data = res.result; var tabs = (data.tabs || []).filter(function(x) { return /廠房|土地|房屋/.test(x.type); });
+      data.tabs = tabs; if (!tab || !tabs.some(function(x) { return x.type === tab; })) tab = tabs.length ? tabs[0].type : '';
+      renderTabs(); renderList(); $('status').textContent = '';
+    })
+    .catch(function(e) { $('status').textContent = '讀取失敗：' + e.message; });
+}
+function cur() { return (data && data.tabs.filter(function(x) { return x.type === tab; })[0]) || { columns: [], rows: [] }; }
+function renderTabs() {
+  $('tabs').innerHTML = (data.tabs || []).map(function(x) { return '<button class="tabbtn' + (x.type === tab ? ' on' : '') + '" data-t="' + esc(x.type) + '">' + esc(x.type) + '</button>'; }).join('');
+}
+function colIdx(c) { return cur().columns.indexOf(c); }
+function renderList() {
+  var T = cur(), q = t($('q').value).toLowerCase(), ci = function(n) { return T.columns.indexOf(n); };
+  var html = '', shown = 0;
+  T.rows.forEach(function(r, i) {
+    var cno = t(r[ci('契約編號')]), nm = t(r[ci('案名')]), biz = t(r[ci('主要業務名稱')]);
+    if (q && (cno + nm + biz).toLowerCase().indexOf(q) === -1) return;
+    if (shown++ > 150) return;
+    html += '<div class="item" data-i="' + i + '"><b>' + esc(cno) + '</b> ' + esc(nm) + ' <small>' + esc(biz) + ' ｜ ' + esc(t(r[ci('委託種類')])) + '</small></div>';
+  });
+  $('list').innerHTML = html || '<div class="item">沒有符合的案件</div>';
+}
+function show(i) {
+  var T = cur(), r = T.rows[i]; picked = i;
+  var g = function(n) { var k = T.columns.indexOf(n); return k === -1 ? '' : r[k]; };
+  var res = mapCase(tab, g, $('idChk').checked);
+  $('out').hidden = false;
+  $('caseTitle').textContent = t(g('契約編號')) + '　' + t(g('案名'));
+  $('warns').innerHTML = res.warns.map(function(w) { return '<li>' + esc(w) + '</li>'; }).join('');
+  var last = '', html = '', label = { auto: '自動', popup: '小窗', manual: '人', skip: '不填' };
+  res.rows.forEach(function(x) {
+    if (x.group !== last) { html += '<tr class="g"><td colspan="4">' + esc(x.group) + '</td></tr>'; last = x.group; }
+    html += '<tr><td>' + esc(x.label) + '</td><td class="v">' + (x.value ? esc(x.value).replace(/\n/g, '<br>') : '<span class="empty">（空）</span>') + '</td><td><span class="b ' + x.kind + '">' + label[x.kind] + '</span></td><td class="note">' + esc(x.note) + '</td></tr>';
+  });
+  $('rows').innerHTML = html;
+  var payload = { version: 1, system: tab === '土地' ? '售案' : '售案', kind: /租/.test(t(g('委託種類'))) ? '租案' : '售案', caseType: tab, contractNo: t(g('契約編號')), createdAt: new Date().toISOString(), biz: res.biz, fields: res.rows.filter(function(x) { return x.kind !== 'skip'; }).map(function(x) { return { group: x.group, label: x.label, value: x.value, kind: x.kind }; }) };
+  var s = JSON.stringify(payload, null, 1);
+  $('json').value = s; $('hbPayload').textContent = s; window.__hbPayload = payload;
+  try { document.dispatchEvent(new CustomEvent('ruihe-hb-payload', { detail: payload })); } catch (e) {}
+  Array.prototype.forEach.call(document.querySelectorAll('.item'), function(el) { el.classList.toggle('on', +el.getAttribute('data-i') === i); });
+}
+document.addEventListener('click', function(e) {
+  var b = e.target.closest && e.target.closest('[data-t]'); if (b) { tab = b.getAttribute('data-t'); $('out').hidden = true; renderTabs(); renderList(); return; }
+  var it = e.target.closest && e.target.closest('.item[data-i]'); if (it) show(+it.getAttribute('data-i'));
+});
+$('q').addEventListener('input', renderList);
+$('idChk').addEventListener('change', function() { if (picked !== null) show(picked); });
+$('reload').addEventListener('click', load);
+$('copy').addEventListener('click', function() {
+  var ta = $('json'); ta.select();
+  var done = function() { $('copyMsg').textContent = '已複製'; setTimeout(function() { $('copyMsg').textContent = ''; }, 2000); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, function() { document.execCommand('copy'); done(); });
+  else { document.execCommand('copy'); done(); }
+});
+if (login()) load();
+</script>
+</body>
+</html>
