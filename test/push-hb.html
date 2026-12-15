@@ -103,6 +103,8 @@ function parseLots(s) {                              // 光隆段123；鳳凰段
   });
   return out;
 }
+function numOf(s) { var m = t(s).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? m[0] : t(s); }   // 12米 → 12
+function pctOf(s) { var v = t(s).replace(/%/g, ''), n = parseFloat(v); if (!isFinite(n)) return ''; if (n > 0 && n < 1) n = Math.round(n * 10000) / 100; return String(n); }   // 0.03 → 3
 function floorsOf(s) { var n = intOf(s); return n; }
 
 /* ---------- 對照 ---------- */
@@ -130,7 +132,7 @@ function mapCase(type, g, withId) {
   if (!cOk) warns.push('契約編號「' + (cno || '空白') + '」不是合約書編號，住商要先有合約書才能建檔');
   add(A, '委託起日', rocToDate(g('合約起始')), 'auto', '日曆欄位，外掛要實測寫入方式');
   add(A, '委託迄日', rocToDate(g('合約到期')), 'auto');
-  add(A, '佣金 %', isRent ? '' : t(g('服務費')), isRent ? 'manual' : 'auto', isRent ? '租案無佣金欄位' : '平台 4 ＝ 4%');
+  add(A, '佣金 %', isRent ? '' : pctOf(g('服務費')), isRent ? 'manual' : 'auto', isRent ? '租案無佣金欄位' : '平台 4 ＝ 4%');
 
   /* 物件基本 */
   var anm = t(g('案名'));
@@ -155,7 +157,7 @@ function mapCase(type, g, withId) {
   if (type !== '土地') {
     add(B, '地上樓層', floorsOf(g('地上樓層')), floorsOf(g('地上樓層')) ? 'auto' : 'manual', floorsOf(g('地上樓層')) ? '' : '平台寫「' + t(g('地上樓層')) + '」，無法轉成數字，請人填');
     add(B, '地下樓層', floorsOf(g('地下樓層')) || '0', 'auto');
-    add(B, '所在樓層（兩個下拉＋文字，都要填）', t(g('所在樓別')), t(g('所在樓別')) ? 'auto' : 'manual');
+    add(B, '所在樓層（兩個下拉＋文字，都要填）', t(g('所在樓別')), t(g('所在樓別')) ? 'auto' : 'manual', t(g('所在樓別')) ? '' : (type === '廠房' ? '廠房表單沒有所在樓層，請人選' : '平台沒填，請人選'));
   }
 
   /* 價格與面積 */
@@ -179,8 +181,8 @@ function mapCase(type, g, withId) {
   /* 環境 */
   var zone = t(g('使用分區'));
   add(D, '都計使用分區／使用地類別（小窗）', zone.replace(/^(都計|非都)-/, ''), zone ? 'popup' : 'manual', '去掉「都計-」「非都-」前綴後，要和小窗名稱完全一樣才選');
-  add(D, '面臨路寬', t(g('面臨路寬')), 'auto'); add(D, '建蔽率', t(g('建蔽率')), 'auto'); add(D, '容積率', t(g('容積率')), 'auto');
-  add(D, '面寬／深度', [t(g('基地面寬')), t(g('基地深度'))].filter(Boolean).join(' ／ '), 'auto');
+  add(D, '面臨路寬（米）', numOf(g('面臨路寬')), 'auto'); add(D, '建蔽率', t(g('建蔽率')), 'auto'); add(D, '容積率', t(g('容積率')), 'auto');
+  add(D, '面寬（米）', numOf(g('基地面寬')), 'auto'); add(D, '深度（米）', numOf(g('基地深度')), 'auto');
   if (type !== '土地') {
     var pk = t(g('有無車位'));
     add(D, '車位 無／有', pk, pk ? 'auto' : 'manual');
