@@ -92,6 +92,8 @@ function priceWan(s) {                               // 31680萬 / 2.5億 / 1900
   return String(Math.round(n * 100) / 100);
 }
 function intOf(s) { var m = t(s).match(/\d+/); return m ? m[0] : ''; }
+function halfW(s) { return t(s).replace(/[\uFF01-\uFF5E]/g, function(c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/\u3000/g, ' '); }   // 全形→半形（Ｍ2200→M2200）
+function dashOff(s) { var v = t(s); return /^[-－–—ー\s]*$/.test(v) ? '' : v; }   // 「-」視為沒填
 function splitNames(s) { return t(s).split(/[、，,；;\s]+/).filter(Boolean); }
 function parseLots(s) {                              // 光隆段123；鳳凰段189 / 自治段367,368 / 上林段36-1、36-2
   var out = [], seg = '';
@@ -149,7 +151,9 @@ function mapCase(type, g, withId) {
   var cat = type === '廠房' ? 'K.廠房' : type === '土地' ? 'I.土地' : (isRent ? 'O.住宅(整層住宅)' : 'O.住宅');
   add(B, '物件類別（小窗）', cat, 'popup', isRent && type === '房屋' ? '租案要判斷整層住宅／分租套房／雅房，請人確認' : '');
   var bt = t(g('建物類別')), typeMap = { '別墅': 'E.別墅', '透天': 'G.透天厝', '透天厝': 'G.透天厝', '大樓': 'B.大樓', '華廈': 'A.華廈', '公寓': 'C.公寓' };
-  add(B, '物件型式（小窗）', type === '房屋' ? (typeMap[bt] || '') : 'O.其他', type === '房屋' && !typeMap[bt] ? 'manual' : 'popup', type === '房屋' ? '' : '廠房、土地選 O.其他（尚未實測）');
+  var guess = '', up0 = floorsOf(g('地上樓層')), elev = intOf(g('電梯數'));
+  if (type === '房屋' && !typeMap[bt] && up0) guess = up0 >= 11 ? 'B.大樓' : (elev > 0 || up0 >= 6) ? 'A.華廈' : (up0 <= 5 ? 'C.公寓' : '');
+  add(B, '物件型式（小窗）', type === '房屋' ? (typeMap[bt] || guess) : 'O.其他', type === '房屋' && !typeMap[bt] && !guess ? 'manual' : 'popup', type === '房屋' ? (!typeMap[bt] && guess ? '平台建物類別對不上，依地上樓層（11 層以上大樓、有電梯或 6～10 層華廈、5 層以下公寓）判斷，請確認' : '') : '廠房、土地選 O.其他（尚未實測）');
   if (type === '土地') add(B, '土地類別', t(g('土地類型')), 'auto', '住宅用地／商業用地／工業用地／建地／農地…下拉，對不上留空');
   add(B, '法定用途', t(g('主要用途')), 'auto', '自由輸入，來源是謄本');
   var lay = t(g('物件格局')), lm = lay.match(/(\d+)\s*房\s*(\d+)\s*廳\s*(\d+)\s*衛/);
@@ -186,26 +190,36 @@ function mapCase(type, g, withId) {
   /* 環境 */
   var zone = t(g('使用分區'));
   add(D, '都計使用分區／使用地類別（小窗）', zone.replace(/^(都計|非都)-/, ''), zone ? 'popup' : 'manual', '去掉「都計-」「非都-」前綴後，要和小窗名稱完全一樣才選');
-  add(D, '面臨路寬（米）', numOf(g('面臨路寬')), 'auto'); add(D, '建蔽率', t(g('建蔽率')), 'auto'); add(D, '容積率', t(g('容積率')), 'auto');
+  add(D, '面臨路寬（米）', numOf(g('面臨路寬')), 'auto'); add(D, '建蔽率', dashOff(g('建蔽率')), 'auto'); add(D, '容積率', dashOff(g('容積率')), 'auto');
   add(D, '面寬（米）', numOf(g('基地面寬')), 'auto'); add(D, '深度（米）', numOf(g('基地深度')), 'auto');
   if (type !== '土地') {
     var pk = t(g('有無車位'));
     add(D, '車位 無／有', pk, pk ? 'auto' : 'manual');
     if (pk === '有') {
-      add(D, '車位數量', t(g('車位數量')), 'auto');
-      add(D, '車位私有／公有（必選）', t(g('車位產權')), t(g('車位產權')) ? 'auto' : 'manual', '不能留空');
-      add(D, '停車方式（小窗，只選前 6 項）', t(g('停車方式')), 'popup', '平面、平面-機械、坡道平面車位、坡道機械車位、機械平面車位、機械-機械；對不上留空');
+      add(D, '車位數量', numOf(g('車位數量')), 'auto');
+      var own = t(g('車位產權')), ownMap = { '主附建物內含': '私有' }, ownV = ownMap[own] || own;
+      add(D, '車位私有／公有（必選）', ownV, /^(私有|公有)$/.test(ownV) ? 'auto' : 'manual', /^(私有|公有)$/.test(ownV) ? '' : (own ? '平台寫「' + own + '」，請人選私有或公有' : '不能留空'));
+      var pkMap = { '平面': '平面', '平面/機械': '平面-機械', '坡道/平面': '坡道平面車位', '坡道平面': '坡道平面車位', '坡道/機械': '坡道機械車位', '坡道機械': '坡道機械車位', '機械/平面': '機械平面車位', '機械平面': '機械平面車位', '機械/機械': '機械-機械', '機械': '機械-機械' }, pkRaw = t(g('停車方式'));
+      add(D, '停車方式（小窗，只選前 6 項）', pkMap[pkRaw] || pkRaw, pkMap[pkRaw] ? 'popup' : 'manual', '平面、平面-機械、坡道平面車位、坡道機械車位、機械平面車位、機械-機械；對不上留空');
     }
     add(D, '座向', t(g('建物朝向')), 'auto');
   }
-  add(D, '學校、公園綠地、醫院、生活圈', '', 'manual', '第一版留空');
-  add(D, '外觀建材、主要建材、地板', '', 'manual', '依謄本，第一版留空');
+  var sch = ['小學', '國中', '高中', '大學'].map(function(n) { return t(g(n)); }).filter(Boolean);
+  function pv(label, v, note, emptyNote) { v = t(v); add(D, label, v, v ? 'popup' : 'manual', v ? note : emptyNote); }
+  pv('學校（小窗，最多 6 格）', sch.join('、'), '一所一格，依地址的縣市、區域在小窗找，找不到就留空', '平台沒填，請人選');
+  pv('公園綠地（小窗）', g('公園綠地'), '名稱要和住商清單完全相同，對不上就留空', '平台沒填，請人選');
+  pv('醫院（小窗）', g('醫療機構'), '名稱要和住商清單完全相同，對不上就留空', '平台沒填，請人選');
+  add(D, '生活圈（小窗）', '', 'manual', '平台沒有這欄，請人選');
+  pv('外觀建材（小窗，單選）', g('外壁材質'), '住商要依謄本填，名稱對不上就留空，請人確認', '平台沒填，請人依謄本選');
+  pv('主要建材（小窗，可複選）', g('主要建材'), '住商要依謄本填，名稱對不上就留空，請人確認', '平台沒填，請人依謄本選');
+  add(D, '地板（小窗）', '', 'manual', '平台沒有這欄，請人選');
+  if (type === '房屋') add(D, '管理方式（小窗）', t(g('管理方式')), 'manual', t(g('管理方式')) ? '平台寫「' + t(g('管理方式')) + '」，住商是 24小時、白日駐守、保全駐守等，請人選' : '平台沒填，請人選');
   add(D, '備註', [t(g('特色說明')), t(g('其他備註說明'))].filter(Boolean).join('\n').slice(0, 200), 'auto', '訴求重點每則限 20 字，由人改寫');
 
   /* 委託人 */
   add(E, '委託人姓名', t(g('委託人姓名')), 'auto', '多位以「、」分開，一人一組');
   add(E, '電話', t(g('委託人連絡電話')), 'auto');
-  var ids = splitNames(g('身份證字號或統編')), nms = splitNames(g('委託人姓名'));
+  var ids = splitNames(halfW(g('身份證字號或統編')).toUpperCase()), nms = splitNames(g('委託人姓名'));
   if (withId) {
     add(E, '身分證字號／統編', ids.join('、'), ids.length ? 'auto' : 'manual', ids.length ? '與上面姓名同順序，一人一格' : '平台沒有，請人補');
     if (ids.length && ids.length !== nms.length) warns.push('委託人 ' + nms.length + ' 位，身分證 ' + ids.length + ' 筆，數量對不上，外掛不會填身分證');
