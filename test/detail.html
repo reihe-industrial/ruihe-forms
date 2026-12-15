@@ -398,7 +398,7 @@ function render() {
   var ratio = { };
   var agentsHtml = '';
   if (PG('__agents') && (D.agents || []).length) agentsHtml = '<div class="agline"><span class="agl">負責業務</span>' + D.agents.map(function(a) {
-    return '<span class="ag"><b>' + esc(a.name) + '</b>' + (D.residential ? '' : (a.main ? '（主要）' : '（次要）')) +
+    return '<span class="ag"><b>' + esc(a.name) + '</b>' + '' +
       (a.phone && !NO_CONTACT ? '　<a href="tel:' + esc(a.phone.replace(/[^\d+]/g, '')) + '">' + esc(a.phone) + '</a>' : '') + '</span>';
   }).join('') + '</div>';
   // 委託人（只有這件的業務、秘書、管理員；其他人整段不出現）：獨立一整行，不跟其他卡片排兩欄（115/11/11）

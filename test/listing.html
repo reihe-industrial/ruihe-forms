@@ -252,7 +252,9 @@
     .upload-zone > label { font-size: 15px; }
     .type-ask { position: fixed; inset: 0; z-index: 9000; background: rgba(20,32,24,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
     .type-ask[hidden] { display: none; }
-    .type-ask-box { background: #fff; border-radius: 18px; max-width: 760px; width: 100%; padding: 26px 24px; box-shadow: 0 18px 50px rgba(0,0,0,.25); }
+    .type-ask-box { background: #fff; border-radius: 18px; max-width: 760px; width: 100%; padding: 26px 24px; box-shadow: 0 18px 50px rgba(0,0,0,.25); position: relative; }
+    .type-ask-x { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; font-size: 26px; line-height: 1; color: var(--muted); cursor: pointer; }
+    .type-ask-x:hover, .type-ask-x:focus-visible { background: #EEF1EE; color: var(--ink); outline: none; }
     .type-ask-box h2 { margin: 0 0 6px; font-size: 24px; color: var(--brand-dark); text-align: center; }
     .type-ask-hint { text-align: center; color: var(--muted); font-size: 14px; margin-bottom: 18px; }
     .type-ask-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -593,6 +595,7 @@
     <!-- 115/10/27：新增物件一打開先問物件種類（業務常常沒注意上面的類型就填，選錯） -->
     <div class="type-ask" id="typeAsk" hidden role="dialog" aria-modal="true" aria-labelledby="typeAskTitle">
       <div class="type-ask-box">
+        <button type="button" class="type-ask-x" id="typeAskX" aria-label="關閉">×</button>
         <h2 id="typeAskTitle">這次要新增哪一種物件？</h2>
         <div class="type-ask-hint">依委託書上的物件選，選了之後還可以在上方切換</div>
         <div class="type-ask-grid">
@@ -2150,6 +2153,10 @@ document.getElementById('typeAsk').addEventListener('click', function(e) {
   this.hidden = true; updateTypeNow_();
   window.scrollTo(0, 0);
 });
+
+function closeTypeAsk_() { var b = document.getElementById('typeAsk'); if (!b || b.hidden) return; b.hidden = true; typeChosen_ = true; updateTypeNow_(); }
+document.getElementById('typeAskX').addEventListener('click', closeTypeAsk_);
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeTypeAsk_(); });
 
 var districtBlockEl_ = document.getElementById('districtBlock');
 // ============================================================
