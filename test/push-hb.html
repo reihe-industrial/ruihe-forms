@@ -59,7 +59,7 @@ textarea { width:100%; height:180px; font-family:monospace; font-size:12px; bord
         </div>
       </div>
       <div class="card"><table><thead><tr><th style="width:26%">住商欄位</th><th>要填的值</th><th style="width:70px">類別</th><th style="width:28%">說明</th></tr></thead><tbody id="rows"></tbody></table></div>
-      <div class="card"><div class="bar"><label><input type="checkbox" id="idChk"> 連身分證字號一起帶入</label><button class="btn" id="copy">複製給外掛用的資料</button><span class="note" id="copyMsg"></span></div>
+      <div class="card"><div class="bar"><label><input type="checkbox" id="idChk"> 連身分證字號一起帶入</label><button class="btn" id="sendExt">送去外掛</button><button class="btn" id="copy">複製資料（備用）</button><span class="note" id="copyMsg"></span></div>
         <textarea id="json" readonly></textarea></div>
     </div>
   </div>
@@ -307,6 +307,16 @@ document.addEventListener('click', function(e) {
 });
 $('q').addEventListener('input', renderList);
 $('idChk').addEventListener('change', function() { if (picked !== null) show(picked); });
+$('sendExt').addEventListener('click', function() {
+  if (picked === null) { $('copyMsg').textContent = '請先選一個案件'; return; }
+  document.documentElement.removeAttribute('data-hb-ext-ack');
+  document.dispatchEvent(new CustomEvent('ruihe-hb-send'));
+  setTimeout(function() {
+    var ack = document.documentElement.getAttribute('data-hb-ext-ack');
+    $('copyMsg').textContent = ack === 'ok' ? '外掛已收到，請到住商新增頁按「填入」' : (document.documentElement.getAttribute('data-hb-ext') ? '外掛沒收到，請再按一次' : '沒偵測到外掛，請先安裝');
+    setTimeout(function() { $('copyMsg').textContent = ''; }, 6000);
+  }, 400);
+});
 $('reload').addEventListener('click', load);
 $('copy').addEventListener('click', function() {
   var ta = $('json'); ta.select();
