@@ -705,7 +705,14 @@ document.getElementById('submitBtn').addEventListener('click', function() {
   submitBtn.disabled = true;
   submitBtn.textContent = '送出中...';
 
-  runServer('submitLandRegistryRequest', businessName, entries).then(function(result) {
+  var cred_ = null; try { cred_ = JSON.parse(localStorage.getItem('ruihe_login_v1') || 'null'); } catch (e) {}
+  if (!cred_ || !cred_.name || !cred_.code) {
+    submitBtn.disabled = false; submitBtn.textContent = '送出申請';
+    msgBox.className = 'msg error'; msgBox.textContent = '登入已過期，請回首頁重新登入後再送出。';
+    bigNotice_('error', '沒有送出', '登入已過期，請回首頁重新登入後再送出。');
+    return;
+  }
+  runServer('submitLandRegistryRequest', businessName, entries, cred_.name, cred_.code).then(function(result) {
     submitBtn.disabled = false;
     submitBtn.textContent = '送出申請';
     if (result && result.success) {
