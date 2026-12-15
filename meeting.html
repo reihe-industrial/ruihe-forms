@@ -24,7 +24,7 @@
     .item .no { grid-row: span 3; width: 36px; height: 36px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; }
     .item .ttl { font-size: 17px; font-weight: 800; }
     .ktag { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 1px 8px; margin-right: 6px; vertical-align: 2px; }
-    .ktag.k物件 { background: #E6F0E9; color: #1E4A32; } .ktag.k宣導 { background: #FDECEA; color: #B3261E; } .ktag.k上課 { background: #E8F0FB; color: #1F4E8C; } .ktag.k其他 { background: #F1EFE8; color: #5D6B62; }
+    .ktag.k物件 { background: #E6F0E9; color: #1E4A32; } .ktag.k宣導 { background: #FDECEA; color: #B3261E; } .ktag.k上課 { background: #E8F0FB; color: #1F4E8C; } .ktag.k其他 { background: #F1EFE8; color: #5D6B62; } .ktag.k客需 { background: #FFF1DC; color: #8A5300; }
     .item .meta { color: var(--muted); font-size: 13.5px; }
     .item .acts { display: flex; gap: 6px; align-items: flex-start; flex-wrap: wrap; justify-content: flex-end; }
     .item .acts button { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
@@ -132,7 +132,7 @@
   })();
   </script>
     <h1>週會</h1>
-    <div class="subtitle">每週三週會的議程：物件介紹、重要事項宣導、上課資料。先把要報告的加進來，週會時按「開始播放」。</div>
+    <div class="subtitle">每週三週會的議程：物件介紹、客需分享、重要事項宣導、上課資料。先把要報告的加進來，週會時按「開始播放」。</div>
     <div class="bar">
       <button type="button" class="nav-btn" id="prevW" aria-label="上一週">‹</button>
       <span class="wk" id="wk">…</span>
@@ -140,7 +140,7 @@
       <span style="margin-left:6px;">主持人：</span><span id="hostBox">…</span>
       <span style="flex:1"></span>
       <button type="button" id="addBtn" hidden></button>
-      <button type="button" class="btn ghost" id="addAgendaBtn">＋ 加入物件／宣導／上課</button>
+      <button type="button" class="btn ghost" id="addAgendaBtn">＋ 加入物件／宣導／上課／客需</button>
       <button type="button" class="btn" id="playBtn">▶ 開始播放</button>
     </div>
     <div id="agendaSum" style="font-size:14px;color:var(--muted);margin:0 0 10px;"></div>
@@ -184,15 +184,15 @@ function render() {
   $('hostBox').innerHTML = M.canSetHost ? '<select id="hostSel" aria-label="主持人"><option value="">（還沒選）</option>' + M.people.map(function(p) { return '<option' + (p === M.host ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select>' : '<b>' + esc(M.host || '還沒選') + '</b>';
   if ($('hostSel')) $('hostSel').addEventListener('change', function() { post('meetingSetHost', [auth.name, auth.code, M.date, this.value]).then(function(r) { M = r; render(); toast('已設定主持人'); }).catch(function(e) { alert(e.message); }); });
   $('playBtn').disabled = !M.items.length;
-  var cnt = { '宣導': 0, '物件': 0, '上課': 0, '其他': 0 }; M.items.forEach(function(x) { cnt[x.itemKind || '物件']++; });
-  $('agendaSum').textContent = M.items.length ? '本週議程：' + [cnt['宣導'] ? '宣導 ' + cnt['宣導'] + ' 項' : '', cnt['物件'] ? '物件 ' + cnt['物件'] + ' 件' : '', cnt['上課'] ? '上課 ' + cnt['上課'] + ' 堂' : '', cnt['其他'] ? '其他 ' + cnt['其他'] + ' 項' : ''].filter(Boolean).join('、') : '';
-  if (!M.items.length) { $('list').innerHTML = '<div class="empty">這一週還沒有議程。按「＋ 加入物件／宣導／上課」。</div>'; return; }
+  var cnt = { '宣導': 0, '物件': 0, '上課': 0, '客需': 0, '其他': 0 }; M.items.forEach(function(x) { cnt[x.itemKind || '物件']++; });
+  $('agendaSum').textContent = M.items.length ? '本週議程：' + [cnt['宣導'] ? '宣導 ' + cnt['宣導'] + ' 項' : '', cnt['物件'] ? '物件 ' + cnt['物件'] + ' 件' : '', cnt['上課'] ? '上課 ' + cnt['上課'] + ' 堂' : '', cnt['客需'] ? '客需分享 ' + cnt['客需'] + ' 件' : '', cnt['其他'] ? '其他 ' + cnt['其他'] + ' 項' : ''].filter(Boolean).join('、') : '';
+  if (!M.items.length) { $('list').innerHTML = '<div class="empty">這一週還沒有議程。按「＋ 加入物件／宣導／上課／客需」。</div>'; return; }
   $('list').innerHTML = M.items.map(function(it, i) {
     var l = L(it), mine = it.agent === auth.name, can = M.canManage;
     var ex = it.extra || {}, kind = it.itemKind || '物件';
     if (kind !== '物件') {
       return '<div class="item" data-id="' + esc(it.id) + '"><div class="no">' + (i + 1) + '</div>' +
-        '<div><div class="ttl"><span class="ktag k' + kind + '">' + ({ '上課': '上課資料', '宣導': '宣導', '其他': '其他' })[kind] + '</span>' + esc(it.caseName) + '</div><div class="meta">' + esc(kind === '上課' && ex.teacher ? '講師 ' + ex.teacher : it.agent) + '</div></div>' +
+        '<div><div class="ttl"><span class="ktag k' + kind + '">' + ({ '上課': '上課資料', '宣導': '宣導', '客需': '客需分享', '其他': '其他' })[kind] + '</span>' + esc(it.caseName) + '</div><div class="meta">' + esc(kind === '上課' && ex.teacher ? '講師 ' + ex.teacher : kind === '客需' ? [it.agent, ex.place].filter(Boolean).join('｜') : it.agent) + '</div></div>' +
         '<div class="acts">' + (can ? '<button type="button" data-up="' + i + '"' + (i ? '' : ' disabled') + '>↑</button><button type="button" data-down="' + i + '"' + (i < M.items.length - 1 ? '' : ' disabled') + '>↓</button>' : '') +
           (mine || can ? '<button type="button" data-edit="' + esc(it.id) + '">編輯</button><button type="button" class="del" data-del="' + esc(it.id) + '">移除</button>' : '') + '</div>' +
         ((it.links || []).length ? '<div class="links">' + it.links.map(function(k) { return '<a href="' + esc(k.url) + '" target="_blank" rel="noopener">' + (k.image ? '🖼 ' : '') + esc(k.label) + '</a>'; }).join('') + '</div>' : '') +
@@ -247,6 +247,7 @@ function itemForm(title, it, onSave, custom) {
   var ex = (it && it.extra) || {};
   var agenda = typeof custom === 'string' && custom !== '物件';
   var cf = agenda ? ('<label class="f-label">標題 <span style="color:#B3261E;">*</span></label><input type="text" id="cName" class="full" style="height:38px;" maxlength="80" value="' + esc((it && it.caseName) || '') + '">' +
+      (custom === '客需' ? '<label class="f-label">目標區域</label><input type="text" id="cPlace" class="full" style="height:38px;" maxlength="100" value="' + esc(ex.place || '') + '">' : '') +
       (custom === '上課' ? '<label class="f-label">講師</label><input type="text" id="cTeacher" class="full" style="height:38px;" value="' + esc(ex.teacher || (it ? '' : auth.name)) + '">' : '')) :
     custom ? ('<label class="f-label">案名 <span style="color:#B3261E;">*</span></label><input type="text" id="cName" class="full" style="height:38px;" maxlength="80" value="' + esc((it && it.caseName) || '') + '">' +
     '<label class="f-label">類型</label>' + chipRow('type', ['廠房', '土地', '房屋', '其他'], (it && it.typeTab) || '') +
@@ -256,7 +257,7 @@ function itemForm(title, it, onSave, custom) {
     '<div><label class="f-label">土地坪數</label><input type="text" inputmode="decimal" id="cLand" class="full" style="height:38px;" value="' + esc(ex.land || '') + '"></div>' +
     '<div><label class="f-label">建物坪數</label><input type="text" inputmode="decimal" id="cBld" class="full" style="height:38px;" value="' + esc(ex.bld || '') + '"></div></div>') : '';
   var dlg = RuiheMatch.showModal(title, cf +
-    '<label class="f-label">' + (agenda ? '內容' : '補充說明') + '</label><textarea class="full" id="fNote" rows="' + (agenda ? 6 : 3) + '" placeholder="' + (agenda ? '' : '例：屋主急售、可議價') + '">' + esc((it && it.note) || '') + '</textarea>' +
+    '<label class="f-label">' + (agenda ? (custom === '客需' ? '客需內容（要跟大家分享什麼）' : '內容') : '補充說明') + '</label><textarea class="full" id="fNote" rows="' + (agenda ? 6 : 3) + '" placeholder="' + (agenda ? '' : '例：屋主急售、可議價') + '">' + esc((it && it.note) || '') + '</textarea>' +
     '<label class="f-label">上傳檔案（PDF、PPT、Word、圖片；圖片會自動壓縮，單檔最大 30MB）</label>' +
     '<label class="btn ghost" style="display:inline-flex;align-items:center;height:38px;cursor:pointer;">選擇檔案<input type="file" id="fFiles" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,image/*" style="display:none;"></label>' +
     '<div id="fUpMsg" style="font-size:13px;color:var(--muted);margin-top:4px;"></div>' +
@@ -293,6 +294,7 @@ function itemForm(title, it, onSave, custom) {
     var cust = null;
     if (agenda) {
       cust = { itemKind: custom, caseName: b.querySelector('#cName').value.trim(), teacher: b.querySelector('#cTeacher') ? b.querySelector('#cTeacher').value.trim() : '' };
+      if (custom === '客需') { cust.place = b.querySelector('#cPlace').value.trim(); cust.ckey = ex.ckey || (it && it.ckey) || ''; }
       if (!cust.caseName) { alert('請填標題'); return; }
     } else if (custom) {
       var pick = function(g) { var c = b.querySelector('[data-g="' + g + '"] .chip.on'); return c ? c.getAttribute('data-v') : ''; };
@@ -326,16 +328,45 @@ $('addBtn').addEventListener('click', function() {
     itemForm('「' + (l ? l.name : '') + '」加入週會', null, function(note, links) { return post('meetingAddItem', [auth.name, auth.code, M.date, k, note, links]); });
   });
 });
+// 客需分享（115/12/15）：從客需簡表挑自己負責的客需（秘書、管理員可挑全部），標題、目標區域、需求會先帶進來，可以改；也可以自己填
+function pickClient_() {
+  var sec = auth.role === '秘書' || auth.role === '管理員';
+  var dlg = RuiheMatch.showModal('選要分享的客需', '<button type="button" class="btn ghost" id="pcCustom" style="width:100%;margin-bottom:10px;">✎ 自己填</button><input type="text" id="pcQ" placeholder="搜尋區域、類型" style="width:100%;box-sizing:border-box;height:38px;border-radius:8px;border:1px solid var(--line);padding:0 10px;font:inherit;margin-bottom:8px;"><div id="pcList"><div class="empty">讀取客需中…</div></div>');
+  var all = null, inWeek = {};
+  (M ? M.items : []).forEach(function(i) { if (i.extra && i.extra.ckey) inWeek[i.extra.ckey] = 1; });
+  var title = function(c) { return (c.types.join('、') || '客需') + (c.demand.length ? ' ' + c.demand.join('、') : '') + (c.regionText ? '｜' + c.regionText : ''); };
+  var draw = function() {
+    var q = dlg.body.querySelector('#pcQ').value.trim(), box = dlg.body.querySelector('#pcList');
+    if (!all) return;
+    var list = all.filter(function(c) { return !q || (title(c) + RuiheMatch.needText(c)).indexOf(q) !== -1; });
+    box.innerHTML = list.length ? list.slice(0, 80).map(function(c) { return '<div class="pick" data-ck="' + esc(c.key) + '"><div><b>' + esc(title(c)) + '</b><div style="color:var(--muted);font-size:13px;">' + esc([c.fill, RuiheMatch.needText(c)].filter(Boolean).join('｜')) + (inWeek[c.key] ? '（這週已加）' : '') + '</div></div><span style="color:var(--brand);font-weight:700;">選這件</span></div>'; }).join('')
+      : '<div class="empty">沒有可以加的客需（只列追蹤中、你負責的客需）。可以按上面的「自己填」。</div>';
+  };
+  RuiheMatch.loadClients(auth).then(function(cs) {
+    all = (cs || []).filter(function(c) { return c.key && !c.closed && !inWeek[c.key] && (sec || (c.agents || []).indexOf(auth.name) !== -1); });
+    draw();
+  }).catch(function() { dlg.body.querySelector('#pcList').innerHTML = '<div class="empty">讀不到客需資料，請按上面的「自己填」。</div>'; });
+  dlg.body.querySelector('#pcQ').addEventListener('input', draw);
+  var save = function(note, links, cust) { return post('meetingAddItem', [auth.name, auth.code, M.date, '', note, links, cust]); };
+  dlg.body.querySelector('#pcCustom').addEventListener('click', function() { dlg.close(); itemForm('加入客需分享', null, save, '客需'); });
+  dlg.body.addEventListener('click', function(e) {
+    var p = e.target.closest('[data-ck]'); if (!p) return;
+    var c = (all || []).filter(function(x) { return x.key === p.getAttribute('data-ck'); })[0]; if (!c) return;
+    dlg.close();
+    itemForm('加入客需分享', { caseName: title(c), note: RuiheMatch.needText(c), links: [], extra: { place: c.regionText, ckey: c.key } }, save, '客需');
+  });
+}
 $('addAgendaBtn').addEventListener('click', function() {
   var sec = auth.role === '秘書' || auth.role === '管理員';
-  var kinds = [['物件', '物件介紹'], ['上課', '上課資料']].concat(sec ? [['宣導', '重要事項宣導']] : []).concat(M && M.canManage ? [['其他', '其他']] : []);
+  var kinds = [['物件', '物件介紹'], ['客需', '客需分享'], ['上課', '上課資料']].concat(sec ? [['宣導', '重要事項宣導']] : []).concat(M && M.canManage ? [['其他', '其他']] : []);
   var dlg = RuiheMatch.showModal('要加入哪一種？', kinds.map(function(k) { return '<button type="button" class="btn ghost" data-kind="' + k[0] + '" style="width:100%;margin-bottom:8px;height:46px;font-size:16px;">' + k[1] + '</button>'; }).join('') +
     (sec ? '' : '<div style="color:var(--muted);font-size:13px;">重要事項宣導由秘書、管理員加入。</div>'));
   dlg.body.addEventListener('click', function(e) {
     var bt = e.target.closest('[data-kind]'); if (!bt) return;
     var k = bt.getAttribute('data-kind'); dlg.close();
     if (k === '物件') { $('addBtn').click(); return; }
-    itemForm('加入' + ({ '上課': '上課資料', '宣導': '重要事項宣導', '其他': '其他' })[k], null, function(note, links, cust) { return post('meetingAddItem', [auth.name, auth.code, M.date, '', note, links, cust]); }, k);
+    if (k === '客需') { pickClient_(); return; }
+    itemForm('加入' + ({ '上課': '上課資料', '宣導': '重要事項宣導', '客需': '客需分享', '其他': '其他' })[k], null, function(note, links, cust) { return post('meetingAddItem', [auth.name, auth.code, M.date, '', note, links, cust]); }, k);
   });
 });
 $('list').addEventListener('click', function(e) {
@@ -381,10 +412,10 @@ function showSlide() {
     var ex2 = it.extra || {}, imgs = (it.links || []).filter(function(k) { return k.image && k.id; });
     S.ph = Math.min(S.ph, Math.max(imgs.length - 1, 0));
     var src = function(k) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(k.id) + '&sz=w1600'; };
-    $('sPh').innerHTML = imgs.length ? '<img src="' + src(imgs[S.ph]) + '" alt="">' : '<div style="font-size:64px;opacity:.5;">' + ({ '宣導': '📢', '上課': '📘', '其他': '📝' })[kind] + '</div>';
+    $('sPh').innerHTML = imgs.length ? '<img src="' + src(imgs[S.ph]) + '" alt="">' : '<div style="font-size:64px;opacity:.5;">' + ({ '宣導': '📢', '上課': '📘', '客需': '🤝', '其他': '📝' })[kind] + '</div>';
     $('sThumbs').innerHTML = imgs.length > 1 ? imgs.map(function(k, j) { return '<img src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(k.id) + '&sz=w200" data-ph="' + j + '" class="' + (j === S.ph ? 'on' : '') + '" alt="">'; }).join('') : '';
-    $('sInfo').innerHTML = '<div class="tg" style="font-weight:700;">' + ({ '宣導': '重要事項宣導', '上課': '上課資料', '其他': '其他' })[kind] + '</div><h2>' + esc(it.caseName) + '</h2>' +
-      '<div class="tg">' + esc(kind === '上課' && ex2.teacher ? '講師：' + ex2.teacher : it.agent) + '</div>' +
+    $('sInfo').innerHTML = '<div class="tg" style="font-weight:700;">' + ({ '宣導': '重要事項宣導', '上課': '上課資料', '客需': '客需分享', '其他': '其他' })[kind] + '</div><h2>' + esc(it.caseName) + '</h2>' +
+      '<div class="tg">' + esc(kind === '上課' && ex2.teacher ? '講師：' + ex2.teacher : kind === '客需' ? [it.agent, ex2.place ? '目標區域：' + ex2.place : ''].filter(Boolean).join('｜') : it.agent) + '</div>' +
       (it.note ? '<div class="ft" style="font-size:19px;margin-top:14px;">' + esc(it.note) + '</div>' : '') +
       '<div class="lk" style="margin-top:14px;">' + (it.links || []).filter(function(k) { return !k.image; }).map(function(k) { return '<a href="' + esc(k.url) + '" target="_blank" rel="noopener">' + esc(k.label) + '</a>'; }).join('') + '</div>';
     return;
