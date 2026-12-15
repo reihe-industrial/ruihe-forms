@@ -576,9 +576,11 @@
     <div class="edit-bar" id="editBar" style="display:none;">
       <div class="edit-bar-title" id="editBarTitle"></div>
       <button type="button" class="edit-btn" id="ccBtn">契變</button>
+      <button type="button" class="edit-btn secondary" id="ctBtn" style="display:none;">更改物件種類</button>
       <button type="button" class="edit-btn secondary" id="editBackBtn">回到案件清單</button>
     </div>
     <div class="edit-notice" id="editNotice" style="display:none;"></div>
+    <div id="edTypeCheck" style="display:none;"></div>
     <div class="card" id="ccCard" style="display:none;">
       <h2>契變紀錄</h2>
       <div id="ccList"><div class="hint">讀取中…</div></div>
@@ -802,6 +804,7 @@
         <input type="file" id="deedInput" accept="application/pdf" multiple>
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:400;margin:8px 0 0;cursor:pointer;"><input type="checkbox" id="deedAddToUploads" checked style="width:auto;"> 同時把這些謄本加入下面的「物件資訊上傳」（保留原檔）</label>
         <div id="deedResult" style="margin-top:6px;"></div>
+        <div id="deedTypeHint" style="display:none;margin-top:8px;"></div>
       </div>
 
       <!-- 三、物件資訊（依類型切換，地段地號及建號也在這裡） -->
@@ -968,14 +971,15 @@ document.getElementById('listingForm').addEventListener('change', function(e) { 
 // 送出前確認摘要：把這次填的重點整理成一張清單，讓業務最後看一眼再按「確認送出」，
 // 填錯可以直接按「回去修改」，不用等送出後才發現。回傳 Promise<boolean>。
 // ------------------------------------------------------------
-function showConfirmDialog_(title, rows) {
+function showConfirmDialog_(title, rows, opts) {
+  opts = opts || {};
   return new Promise(function(resolve) {
     var overlay = document.createElement('div');
     overlay.className = 'confirm-overlay';
     var box = document.createElement('div');
     box.className = 'confirm-box';
     var h = document.createElement('h3'); h.textContent = title; box.appendChild(h);
-    var sub = document.createElement('div'); sub.className = 'confirm-sub'; sub.textContent = '請確認以下內容有沒有填錯，沒問題再按「確認送出」。'; box.appendChild(sub);
+    var sub = document.createElement('div'); sub.className = 'confirm-sub'; sub.textContent = opts.sub || '請確認以下內容有沒有填錯，沒問題再按「確認送出」。'; box.appendChild(sub);
     rows.forEach(function(r) {
       if (!r[1] || !String(r[1]).trim()) return;
       var row = document.createElement('div'); row.className = 'confirm-row';
@@ -984,8 +988,8 @@ function showConfirmDialog_(title, rows) {
       row.appendChild(k); row.appendChild(v); box.appendChild(row);
     });
     var actions = document.createElement('div'); actions.className = 'confirm-actions';
-    var back = document.createElement('button'); back.type = 'button'; back.className = 'confirm-back'; back.textContent = '回去修改';
-    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'confirm-ok'; ok.textContent = '確認送出';
+    var back = document.createElement('button'); back.type = 'button'; back.className = 'confirm-back'; back.textContent = opts.back || '回去修改';
+    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'confirm-ok'; ok.textContent = opts.ok || '確認送出';
     function close(result) { document.removeEventListener('keydown', onKey); overlay.remove(); resolve(result); }
     function onKey(e) { if (e.key === 'Escape') close(false); }
     back.addEventListener('click', function() { close(false); });
@@ -4539,6 +4543,11 @@ document.getElementById('listingForm').addEventListener('submit', async function
   }
   clearMissingMarks_();
 
+  // 謄本顯示的種類跟選的不一樣：送出前再問一次
+  if (!EDIT_MODE) {
+    var dtm_ = deedTypeMismatch_();
+    if (dtm_ && !window.confirm('依你上傳的謄本，這件比較像「' + dtm_.type + '」（' + dtm_.reason + '），但你選的是「' + deedTypeNow_() + '」。\n\n確定種類沒選錯，要繼續送出嗎？\n（按「取消」回去改種類）')) return;
+  }
   // 契約編號重複輸入：送出前再問一次（輸入後 0.7 秒內就按送出也不會漏）
   if (!EDIT_MODE && selectedContractType_() === '委託') {
     var dupMsg_ = await cnoQuery_(String(fieldValues['契約編號'] || '').trim());
@@ -6001,6 +6010,8 @@ function editOpenCase_(key, btn, onFail) {
       updateTransferCertUi_();
       document.getElementById('editBarTitle').textContent = '正在修改：' + (data.caseName || '') + '（' + data.typeTab + '）';
       editShow_('form');
+      document.getElementById('ctBtn').style.display = editIsSec_() ? '' : 'none'; // 更改物件種類：只有秘書、管理員
+      edTypeCheck_();
       editDirty_ = false;
     })
     .catch(function(err) {
@@ -6429,7 +6440,53 @@ function submitEditCase_(fieldValues, photoUrls) {
   if (sharedLoginGet_()) editLogin_(sharedLoginGet_()); else ruiheGoHome_();
   document.getElementById('editCode').addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); editLogin_(); } });
   document.getElementById('editLogoutBtn').addEventListener('click', function() { editLogout_(); });
-  document.getElementById('editBackBtn').addEventListener('click', editBackToList_);
+  // ---------- 更改物件種類（秘書、管理員；115/12/15）：業務選錯種類時，用新種類重建一件，舊的備份後刪除 ----------
+function ctPickType_(cur) {
+  return new Promise(function(resolve) {
+    var ov = document.createElement('div'); ov.className = 'confirm-overlay';
+    var box = document.createElement('div'); box.className = 'confirm-box';
+    var h = document.createElement('h3'); h.textContent = '這件要改成哪一種？'; box.appendChild(h);
+    var sub = document.createElement('div'); sub.className = 'confirm-sub'; sub.textContent = '現在是「' + cur + '」。選好後會先給你看哪些資料會帶過去，確認了才會真的改。'; box.appendChild(sub);
+    var grid = document.createElement('div'); grid.style.cssText = 'display:flex;gap:10px;margin:14px 0;flex-wrap:wrap;';
+    function close(v) { ov.remove(); resolve(v); }
+    ['廠房', '土地', '房屋'].filter(function(t) { return t !== cur; }).forEach(function(t) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'confirm-ok'; b.style.flex = '1'; b.textContent = t; b.addEventListener('click', function() { close(t); }); grid.appendChild(b);
+    });
+    box.appendChild(grid);
+    var cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'confirm-back'; cancel.textContent = '取消'; cancel.addEventListener('click', function() { close(''); });
+    box.appendChild(cancel); ov.appendChild(box); ov.addEventListener('click', function(e) { if (e.target === ov) close(''); }); document.body.appendChild(ov);
+  });
+}
+var ctBusy_ = false;
+async function changeTypeFlow_() {
+  if (ctBusy_ || !editCase_ || !editAuth_ || !editIsSec_()) return;
+  if (editDirty_ && !window.confirm('這次的修改還沒儲存。更改種類是用「已經儲存的資料」重建，現在改的內容不會帶過去，要繼續嗎？')) return;
+  var cur = editCase_.typeTab, key = editCase_.key, nm = editCase_.caseName || '';
+  var nt = await ctPickType_(cur);
+  if (!nt) return;
+  ctBusy_ = true; var btn = document.getElementById('ctBtn'); btn.disabled = true; btn.textContent = '檢查中…';
+  try {
+    var pv = await runServer('adminChangeCaseType', editAuth_.name, editAuth_.code, key, nt, false);
+    var dropped = (pv.dropped || []).map(function(d) { return d.label + '：' + d.value; }).join('\n') || '沒有';
+    var ok = await showConfirmDialog_('確認更改物件種類', [
+      ['案名', pv.caseName || nm],
+      ['更改', pv.oldType + ' → ' + pv.newType],
+      ['會帶過去的欄位', pv.carried + ' 個（案名、契約編號、業務、委託人、地址、地號、價格、照片等）'],
+      ['帶不過去、要自己補填的欄位', dropped],
+      ['舊的那件', '建好新的之後，舊的會先備份到「已刪除」再刪除；契變紀錄會跟到新的那件。新的那件約 1 分鐘內出現在總彙整表和物件總表。']
+    ], { sub: '請確認內容，沒問題再按「確定更改」。', ok: '確定更改', back: '取消' });
+    if (!ok) return;
+    btn.textContent = '更改中，請稍候…';
+    var res = await runServer('adminChangeCaseType', editAuth_.name, editAuth_.code, key, nt, true);
+    editDirty_ = false; editCase_ = null; editResetForm_(); editShow_('list'); editRefreshList_();
+    bigNotice_(res.warning ? 'error' : 'success', res.warning ? '種類改好了，但要處理舊的' : '已更改物件種類',
+      '「' + res.caseName + '」' + res.oldType + ' → ' + res.newType + '\n' + (res.warning || '約 1 分鐘內出現在總彙整表和物件總表，到時再從清單打開，補填帶不過去的欄位。'));
+  } catch (err) {
+    bigNotice_('error', '沒有更改', (err && err.message) || String(err));
+  } finally { ctBusy_ = false; btn.disabled = false; btn.textContent = '更改物件種類'; }
+}
+document.getElementById('ctBtn').addEventListener('click', changeTypeFlow_);
+document.getElementById('editBackBtn').addEventListener('click', editBackToList_);
   document.getElementById('editSearch').addEventListener('input', editRenderList_);
   document.getElementById('editAgentFilter').addEventListener('change', function() {
     editAgentFilter_ = this.value;
@@ -6898,6 +6955,30 @@ function parseDeedPages_(rawPages, districtData) {
 }
 
 // ============================================================
+// ---------- 依謄本判斷物件種類（115/12/15）：只是「建議」，由人決定 ----------
+// 只看標示部：建物的「主要用途」、土地的「使用地類別／使用分區」，不讀任何個人資料。
+// 回傳 { type: '廠房'|'土地'|'房屋'|'', reason: 文字 }；type 是空字串＝看不出來。
+var DT_FACTORY_RE_ = /工廠|廠房|廠辦|倉庫|儲藏|工業|加工|貨櫃|冷凍|冷藏|倉儲/;
+var DT_HOUSE_RE_ = /住家|住宅|住商|商業|店|辦公|事務|集合|農舍|宿舍|公寓|透天|旅館|餐廳/;
+function deedGuessType_(recs) {
+  recs = recs || [];
+  var blds = recs.filter(function(r) { return r.kind === 'building'; });
+  var lands = recs.filter(function(r) { return r.kind === 'land'; });
+  if (!blds.length && !lands.length) return { type: '', reason: '' };
+  if (!blds.length) {
+    var lc = lands.map(function(r) { return (r.landCategory || '') + (r.zoning || ''); }).join('');
+    return { type: '土地', reason: '只有土地謄本，沒有建物謄本' + (lc ? '（' + lands.map(function(r) { return r.landCategory || r.zoning || ''; }).filter(Boolean).slice(0, 2).join('、') + '）' : '') };
+  }
+  var uses = blds.map(function(r) { return r.mainUse || ''; }).filter(Boolean).join('、');
+  if (uses) {
+    var fac = DT_FACTORY_RE_.test(uses), hou = DT_HOUSE_RE_.test(uses);
+    if (fac) return { type: '廠房', reason: '建物主要用途：' + uses + (hou ? '（也有住商用途，請確認）' : '') };
+    if (hou) return { type: '房屋', reason: '建物主要用途：' + uses };
+  }
+  var cat = lands.map(function(r) { return (r.landCategory || '') + ' ' + (r.zoning || ''); }).join(' ');
+  if (/丁種建築|工業/.test(cat)) return { type: '廠房', reason: '建物主要用途寫「' + (uses || '空白') + '」，但土地是' + (cat.match(/丁種建築用地|工業[區用地]*/) || ['工業用地'])[0] };
+  return { type: '', reason: '建物主要用途寫「' + (uses || '空白') + '」，看不出是廠房還是房屋' };
+}
 // 謄本自動帶入（網頁介面）：上傳 PDF → 在瀏覽器裡解析 → 預覽 → 確認後帶入欄位
 // ============================================================
 var PDFJS_CDN_ = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
@@ -7092,6 +7173,56 @@ function renderDeedPreview_(messages) {
   var out = document.createElement('div'); out.id = 'deedApplyResult'; box.appendChild(out);
 }
 
+// 新增頁：謄本讀好後，跟上面選的物件種類比對，不一樣就提醒（可以一鍵改）
+var deedTypeDismiss_ = '';
+function deedTypeNow_() { var r = document.querySelector('input[name="typeTab"]:checked'); return r ? r.value : ''; }
+function deedTypeGuess_() { return deedGuessType_(deedState_.filter(function(x) { return x.include; }).map(function(x) { return x.rec; })); }
+function deedTypeMismatch_() { var g = deedTypeGuess_(); return g.type && g.type !== '土地' && g.type !== deedTypeNow_() && deedTypeDismiss_ !== g.type + '|' + deedTypeNow_() ? g : null; }
+function deedTypeHint_() {
+  var el = document.getElementById('deedTypeHint'); if (!el) return;
+  var g = deedTypeGuess_(), now = deedTypeNow_();
+  el.innerHTML = '';
+  if (!g.type) { el.style.display = g.reason ? '' : 'none'; if (g.reason) { el.style.cssText = 'margin-top:8px;font-size:14px;color:#555;'; el.textContent = '種類檢查：' + g.reason + '。請自己確認上面選的種類（' + now + '）對不對。'; } return; }
+  if (g.type === now) { el.style.cssText = 'display:block;margin-top:8px;font-size:14px;color:#2f6f4e;'; el.textContent = '✓ 種類檢查：謄本看起來是「' + g.type + '」，跟你選的一樣（' + g.reason + '）。'; return; }
+  if (g.type === '土地') { el.style.cssText = 'display:block;margin-top:8px;padding:8px 12px;border:1px solid #E8D48A;border-radius:10px;background:#FFF8E1;font-size:14px;line-height:1.7;'; el.innerHTML = '目前只讀到土地謄本、沒有建物謄本。如果這件有建物，請把建物謄本也傳上來；如果真的只有土地，種類應該選「土地」（你現在選的是「' + now + '」）。 '; var bs = document.createElement('button'); bs.type = 'button'; bs.textContent = '改成「土地」'; bs.style.cssText = 'padding:6px 12px;background:#8a6d1d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;'; bs.addEventListener('click', function() { var r = document.querySelector('input[name="typeTab"][value="土地"]'); if (r) r.click(); deedTypeHint_(); }); el.appendChild(bs); return; }
+  el.style.cssText = 'display:block;margin-top:8px;padding:10px 14px;border:2px solid #B3261E;border-radius:10px;background:#FFF1F0;font-size:15px;line-height:1.7;';
+  var t = document.createElement('div'); t.innerHTML = '<b style="color:#B3261E;">❗ 種類可能選錯了</b>：依謄本，這件比較像「<b>' + g.type + '</b>」（' + g.reason.replace(/</g, '&lt;') + '），你現在選的是「<b>' + now + '</b>」。'; el.appendChild(t);
+  var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;';
+  var b1 = document.createElement('button'); b1.type = 'button'; b1.textContent = '改成「' + g.type + '」'; b1.style.cssText = 'padding:8px 16px;background:#B3261E;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;';
+  b1.addEventListener('click', function() { var r = document.querySelector('input[name="typeTab"][value="' + g.type + '"]'); if (r) { r.click(); } deedTypeHint_(); });
+  var b2 = document.createElement('button'); b2.type = 'button'; b2.textContent = '不用，維持「' + now + '」'; b2.style.cssText = 'padding:8px 16px;background:#eee;color:#333;border:none;border-radius:8px;cursor:pointer;';
+  b2.addEventListener('click', function() { deedTypeDismiss_ = g.type + '|' + now; el.style.display = 'none'; });
+  row.appendChild(b1); row.appendChild(b2); el.appendChild(row);
+}
+document.querySelectorAll('input[name="typeTab"]').forEach(function(r) { r.addEventListener('change', function() { if (deedState_.length) deedTypeHint_(); }); });
+// 修改頁（秘書、管理員）：讀這件案件雲端資料夾裡的謄本，判斷種類；跟目前不一樣就提醒，旁邊直接可以更改
+var edTypeSeq_ = 0;
+async function edTypeCheck_() {
+  var box = document.getElementById('edTypeCheck'); if (!box) return;
+  box.style.display = 'none'; box.innerHTML = '';
+  if (!editIsSec_() || !editCase_ || !editAuth_) return;
+  var seq = ++edTypeSeq_, key = editCase_.key, cur = editCase_.typeTab;
+  try {
+    var files = await runServer('disclosureFiles', editAuth_.name, editAuth_.code, key);
+    files = (files || []).filter(function(x) { return /謄本/.test(x.kind) && x.mime === 'application/pdf' && x.size <= 8 * 1024 * 1024; }).slice(0, 5);
+    if (!files.length) return;
+    var recs = [];
+    for (var i = 0; i < files.length; i++) {
+      var d = await runServer('disclosureFileData', editAuth_.name, editAuth_.code, key, files[i].id);
+      if (seq !== edTypeSeq_) return;
+      var bin = atob(d.b64), u8 = new Uint8Array(bin.length); for (var k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+      try { var pages = await readPdfPages_(new File([u8], d.name || 'x.pdf', { type: 'application/pdf' })); recs = recs.concat(parseDeedPages_(pages, districtData)); } catch (e) {}
+    }
+    if (seq !== edTypeSeq_) return;
+    var g = deedGuessType_(recs);
+    if (!g.type || g.type === cur) return;
+    var soft = g.type === '土地';
+    box.style.cssText = soft ? 'display:block;margin:10px 0;padding:8px 12px;border:1px solid #E8D48A;border-radius:10px;background:#FFF8E1;font-size:14px;line-height:1.7;' : 'display:block;margin:10px 0;padding:10px 14px;border:2px solid #B3261E;border-radius:10px;background:#FFF1F0;font-size:15px;line-height:1.7;';
+    box.innerHTML = soft ? '雲端資料夾只有土地謄本、沒有建物謄本。如果這件確實沒有建物，種類應該是「<b>土地</b>」，目前是「<b>' + cur + '</b>」。 ' : '<b style="color:#B3261E;">❗ 種類可能不對</b>：依雲端資料夾的謄本，這件比較像「<b>' + g.type + '</b>」（' + String(g.reason).replace(/</g, '&lt;') + '），目前是「<b>' + cur + '</b>」。 ';
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = '更改物件種類'; b.style.cssText = 'padding:6px 14px;background:#B3261E;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;margin-left:6px;';
+    b.addEventListener('click', function() { document.getElementById('ctBtn').click(); }); box.appendChild(b);
+  } catch (err) { /* 讀不到就不提示 */ }
+}
 async function handleDeedFiles_(fileList) {
   var files = Array.prototype.slice.call(fileList);
   var msgs = [];
@@ -7114,6 +7245,7 @@ async function handleDeedFiles_(fileList) {
     }
   }
   renderDeedPreview_(msgs);
+  deedTypeHint_();
 }
 
 // ---------- 帶入欄位 ----------
