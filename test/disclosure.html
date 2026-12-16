@@ -36,6 +36,8 @@
   .ed { border-bottom: 1px dashed #999; min-width: 40px; display: inline-block; padding: 0 3px; outline: none; }
   .ed:focus { background: #fffbe0; }
   .block { white-space: pre-wrap; }
+  .pastebox { border: 2px dashed #8aa; border-radius: 6px; padding: 10px; margin: 6px 0; color: #567; font-size: 13px; text-align: center; background: #f6fafb; cursor: pointer; }
+  .pastebox:focus, .pastebox.over { outline: none; background: #fffbe0; border-color: #c90; }
   .small { font-size: 12px; color: #444; }
   .sign td { height: 62px; text-align: center; }
   .photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -69,6 +71,7 @@
     @page { size: A4; margin: 6mm; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
+
 </style>
 </head>
 <body>
@@ -200,7 +203,7 @@ function secOwner() {
     '<tr><td>其他事項</td><td>詳如建物登記謄本</td></tr></table>' +
     '<p class="small">※ 多筆地號、多個建號的逐筆明細，請依附件謄本核對或在下方補充。</p>';
   return '<div class="sheet"><h2>產權調查篇</h2><div class="small">物件編號：' + esc(F('契約編號')) + '</div><h3>■土地標示</h3>' + land + bld +
-    '<h3>補充（逐筆地號、建號明細）</h3><div class="ed block" contenteditable="true" data-ed="deedExtra" style="display:block;min-height:60px;border:1px dashed #bbb">' + esc(edv('deedExtra', '')) + '</div></div>';
+    '<h3>補充（逐筆地號、建號明細）</h3><div class="noprint small"><a href="#" data-deedgen="1">依雲端謄本重新產生逐筆明細</a>　<span id="deedMsg" class="err"></span>（只讀面積、權利範圍、使用分區、建物資料，不讀姓名、住址、統編；產生後可直接修改）</div><div class="ed block" contenteditable="true" data-ed="deedExtra" style="display:block;min-height:60px;border:1px dashed #bbb">' + esc(edv('deedExtra', '')) + '</div></div>';
 }
 function hasTxt(s, re) { return re.test(String(s || '')); }
 function secControl() {
@@ -303,7 +306,7 @@ function secComps() {
 }
 function secAttach() {
   function slot(id, title, cur) {
-    return '<div class="upl"><b>' + esc(title) + '</b><div class="pick noprint small">請選圖片（JPG／PNG）或 PDF，可一次選多個：<input type="file" accept="image/*,application/pdf" multiple data-upl="' + id + '"> <a href="#" data-clr="' + id + '">清除</a></div>' + (cur.length ? cur.map(function(u) { return '<img src="' + esc(u) + '" alt="' + esc(title) + '">'; }).join('') : '<div class="small noprint">尚未上傳</div>') + '</div>';
+    return '<div class="upl"><b>' + esc(title) + '</b><div class="pick noprint small">請選圖片（JPG／PNG）或 PDF，可一次選多個：<input type="file" accept="image/*,application/pdf" multiple data-upl="' + id + '"> <a href="#" data-clr="' + id + '">清除</a></div><div class="pastebox noprint" tabindex="0" data-paste="' + id + '">截圖後點這裡，按 Ctrl+V 貼上（也可以把圖片拖進來）</div>' + (cur.length ? cur.map(function(u) { return '<img src="' + esc(u) + '" alt="' + esc(title) + '">'; }).join('') : '<div class="small noprint">尚未上傳</div>') + '</div>';
   }
   return '<div class="sheet"><h2>附件</h2>' +
     '<div class="noprint-note noprint">使用分區圖、重要環境設施位置圖請到各自的查詢網站截圖或下載報表後上傳，圖片或 PDF 都可以（PDF 每頁會轉成圖；只在這次列印使用，不會存到系統）。<span id="uplMsg" style="color:#b00">' + esc(UPL_MSG) + '</span>環境設施：<a href="https://www.map8.zone/hbhousing_facility/index.php" target="_blank" rel="noopener">不動產重要設施查詢系統</a>；使用分區圖：台中市都市計畫圖資查詢。</div>' +
@@ -524,9 +527,89 @@ function loadFiles() {
     FILES = r || [];
     FILES.forEach(function(f) { if (ATT[f.id] === undefined) ATT[f.id] = f.kind !== '其他'; });
     attRender_();
-    return attLoadSelected().then(function() { return lvFromCloud(true); });
+    return attLoadSelected().then(function() { return lvFromCloud(true); }).then(function() { return deedAuto_(); });
   }).catch(function(err) { FILES = []; ATT_MSG = '讀取雲端附件失敗：' + err.message; attRender_(); });
 }
+
+// ---------------- 逐筆地號、建號明細（從雲端謄本產生，只讀面積、權利範圍等，不讀姓名、住址、統編） ----------------
+function blParse_(text) { // 建物謄本 → [{label, addr, use, mat, floors, total, done, share, sub:[{use,area}]}]
+  var rows = [], m, titles = [], re = /([一-龥]+段)\s*0*(\d+)-0*(\d+)\s*建號/g;
+  while ((m = re.exec(text))) titles.push({ pos: m.index, label: m[1] + m[2] + (parseInt(m[3], 10) ? '-' + parseInt(m[3], 10) : '') });
+  var starts = [], sre = /建物標示部/g; while ((m = sre.exec(text))) starts.push(m.index);
+  starts.forEach(function(st, i) {
+    var blk = text.slice(st, i + 1 < starts.length ? starts[i + 1] : text.length), t = null, ld = blk.indexOf('土地標示部'); if (ld > 0) blk = blk.slice(0, ld);
+    titles.forEach(function(x) { if (x.pos < st && st - x.pos < 200) t = x; });
+    var label = t ? t.label : '';
+    if (!label) { var d = blk.slice(0, 300).match(/>\s*([一-龥]+段)\s*(?:\(\d+\))?\s*>\s*建號\s*0*(\d+)-0*(\d+)/); if (d) label = d[1] + d[2] + (parseInt(d[3], 10) ? '-' + parseInt(d[3], 10) : ''); }
+    var lines = blk.split('\n').map(function(x) { return x.trim(); });
+    var pick = function(r) { for (var k = 0; k < lines.length; k++) { var mm = lines[k].match(r); if (mm) return mm[1].trim(); } return ''; };
+    var tot = blk.match(/總\s*面\s*積\s*[:：]?\s*\**\s*([\d,]+(?:\.\d+)?)\s*平方公尺/);
+    var dn = blk.match(/建築完成日期\s*[:：]?\s*民國\s*(\d+)\s*年\s*(\d+)\s*月\s*(\d+)\s*日/);
+    var sub = [], sm, sr = /附屬建物用途\s*[:：]?\s*(\S+)[\s\S]{0,12}?面\s*積\s*[:：]?\s*\**\s*([\d,]+(?:\.\d+)?)\s*平方公尺/g;
+    while ((sm = sr.exec(blk))) sub.push({ use: sm[1], area: sm[2].replace(/,/g, '') });
+    var own = blk.slice(Math.max(0, blk.indexOf('建物所有權部')));
+    var sh = own.match(/權利範圍\s*[:：]\s*全部\s*\**\s*(\d+)\s*分之\s*(\d+)/) || own.match(/權利範圍\s*[:：]\s*(\d+)\s*分之\s*(\d+)/);
+    var share = sh ? (sh[2] + '/' + sh[1]) : '1';
+    rows.push({ label: label, addr: pick(/^建物門牌\s*[:：]?\s*(\S.*)$/), use: pick(/^主要用途\s*[:：]?\s*(\S.*)$/), mat: pick(/^主要建材\s*[:：]?\s*(\S.*)$/), floors: pick(/^層\s*數\s*[:：]?\s*(\S.*)$/),
+      total: tot ? tot[1].replace(/,/g, '') : '', done: dn ? ('民國' + dn[1] + '年' + dn[2] + '月' + dn[3] + '日') : '', share: share, sub: sub });
+  });
+  return rows;
+}
+function deedShareTxt_(s) { // 權利範圍一定 ≤ 1：「分子/分母」若分子比較大就對調；等於 1 顯示「全部」
+  s = String(s || '1').replace(/\s/g, ''); var m = s.match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);
+  if (!m) return (s === '1' || s === '') ? '全部' : s;
+  var a = parseFloat(m[1]), b = parseFloat(m[2]); if (a > b) { var t = a; a = b; b = t; }
+  return a === b ? '全部' : (a + '/' + b);
+}
+function deedDetailLoad_() {
+  if (!FILES) return Promise.reject(new Error('雲端附件還沒讀好，請稍後再按'));
+  var fs = FILES.filter(function(f) { return /謄本/.test(f.kind) && f.mime === 'application/pdf'; }), land = [], bld = [], seenL = {}, seenB = {}, p = Promise.resolve();
+  fs.forEach(function(f) {
+    p = p.then(function() { return attFetch_(f); }).then(function(file) { return lvPdfText_(file); })
+      .then(function(txt) {
+        lvParse_(txt).rows.forEach(function(r) { var k = (r.label || '') + '|' + r.area; if (!seenL[k]) { seenL[k] = 1; land.push(r); } });
+        blParse_(txt).forEach(function(r) { var k = (r.label || '') + '|' + r.total + '|' + r.addr; if (!seenB[k]) { seenB[k] = 1; bld.push(r); } });
+      }).catch(function() {});
+  });
+  return p.then(function() { return { land: land, bld: bld }; });
+}
+function deedDetailText_(d) {
+  var L = ['【依謄本讀取，請核對後再列印】'];
+  if (d.land.length) {
+    L.push('土地：共 ' + d.land.length + ' 筆');
+    d.land.forEach(function(r, i) { L.push((i + 1) + '. ' + (r.label ? r.label + ' 地號' : '（地號沒讀到）') + '　面積 ' + (r.area || '？') + ' ㎡　權利範圍 ' + deedShareTxt_(r.share) + (r.zone ? '　' + r.zone : '')); });
+  }
+  if (d.bld.length) {
+    L.push('建物：共 ' + d.bld.length + ' 筆');
+    d.bld.forEach(function(r, i) {
+      var x = (i + 1) + '. ' + (r.label ? r.label + ' 建號' : '（建號沒讀到）');
+      if (r.addr) x += '　' + r.addr;
+      x += '　總面積 ' + (r.total || '？') + ' ㎡　權利範圍 ' + deedShareTxt_(r.share);
+      if (r.sub.length) x += '　附屬建物 ' + r.sub.map(function(a) { return a.use + ' ' + a.area + ' ㎡'; }).join('、');
+      if (r.floors) x += '　層數 ' + r.floors;
+      if (r.use) x += '　主要用途 ' + r.use;
+      if (r.mat) x += '　主要建材 ' + r.mat;
+      if (r.done) x += '　建築完成 ' + r.done;
+      L.push(x);
+    });
+  }
+  L.push('【以上】');
+  return L.join('\n');
+}
+function deedMerge_(old, gen) {
+  old = String(old || ''); var a = old.indexOf('【依謄本讀取'), b = old.indexOf('【以上】');
+  if (a >= 0 && b > a) return old.slice(0, a) + gen + old.slice(b + 4);
+  return old.replace(/\s+$/, '') ? old.replace(/\s+$/, '') + '\n\n' + gen : gen;
+}
+function deedGen_(auto) {
+  var m = document.getElementById('deedMsg'); if (m && !auto) m.textContent = '讀取中…';
+  return deedDetailLoad_().then(function(d) {
+    if (!d.land.length && !d.bld.length) { var m2 = document.getElementById('deedMsg'); if (m2 && !auto) m2.textContent = '雲端的謄本裡沒有讀到土地或建物標示部，請手動填寫'; return; }
+    X.ed.deedExtra = deedMerge_(edv('deedExtra', ''), deedDetailText_(d)); setDirty(true); var y = window.scrollY; render(); window.scrollTo(0, y);
+  }).catch(function(err) { var m3 = document.getElementById('deedMsg'); if (m3 && !auto) m3.textContent = err.message; });
+}
+function deedAuto_() { if (X.ed.deedExtra !== undefined) return Promise.resolve(); return deedGen_(true); }
+document.addEventListener('click', function(e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-deedgen')) { e.preventDefault(); deedGen_(false); } });
 function lvFromCloud(auto) { // 從雲端的土地謄本 PDF 帶入土增稅需要的數字
   if (!FILES) return Promise.resolve();
   var s = lvS();
@@ -588,12 +671,41 @@ function zoneMapHtml() {
   var sel = '<select data-zm="layer">' + ZM_LAYERS.map(function(l) { return '<option value="' + l[0] + '"' + (l[0] === layer ? ' selected' : '') + '>' + l[1] + '</option>'; }).join('') + '</select>';
   var nm = (ZM_LAYERS.filter(function(l) { return l[0] === layer; })[0] || [])[1] || '電子地圖';
   return '<div class="noprint small">圖層：' + sel + '　<a href="#" data-zmz="1">放大</a>　<a href="#" data-zmz="-1">縮小</a>　（顏色對照請看國土測繪中心的圖例）　' +
-    '<a href="https://maps.nlsc.gov.tw/" target="_blank" rel="noopener">國土測繪圖資服務雲（查都市／非都市使用分區）</a>　<a href="https://luz.udd.gov.tw/" target="_blank" rel="noopener">全國都市計畫書圖查詢</a></div>' +
+    '<a href="#" data-copycoord="1">複製物件座標</a>（貼到查詢網站的搜尋框，就能跳到物件位置）　<a href="https://maps.nlsc.gov.tw/" target="_blank" rel="noopener">國土測繪圖資服務雲（查都市／非都市使用分區）</a>　<a href="https://luz.udd.gov.tw/" target="_blank" rel="noopener">全國都市計畫書圖查詢</a></div>' +
     '<div class="zmap">' + imgs + '<div class="zpin"></div></div>' +
     '<div class="small">現況使用圖：' + esc(nm) + '（現況使用，非使用分區）；紅點為物件位置（座標 ' + c[0].toFixed(5) + ', ' + c[1].toFixed(5) + '）；底圖及圖資：內政部國土測繪中心，僅供參考；法定使用分區以使用分區證明為準。</div>';
 }
 document.addEventListener('change', function(e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-zm') === 'layer') { ZM.layer = t.value; attRender_(); } });
 document.addEventListener('click', function(e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-zmz')) { e.preventDefault(); ZM.z = Math.max(14, Math.min(19, ZM.z + parseInt(t.getAttribute('data-zmz'), 10))); attRender_(); } });
+
+// 使用分區圖、環境設施圖：貼上截圖（Ctrl+V）或拖曳圖片，不用先存檔
+function pasteAdd_(id, files) {
+  var fs = Array.prototype.slice.call(files || []).filter(function(f) { return /^image\//.test(f.type); }); if (!fs.length) return false;
+  var m = document.getElementById('uplMsg'); if (m) m.textContent = '處理中…';
+  var p = Promise.resolve([]);
+  fs.forEach(function(f) { p = p.then(function(acc) { return fileToImages_(f).then(function(a) { return acc.concat(a); }); }); });
+  p.then(function(imgs) { UPL_MSG = ''; if (id === 'zone') IMG_ZONE = IMG_ZONE.concat(imgs); else IMG_FAC = IMG_FAC.concat(imgs); })
+    .catch(function(err) { UPL_MSG = '貼上失敗：' + err.message; })
+    .then(function() { var y = window.scrollY; render(); window.scrollTo(0, y); });
+  return true;
+}
+document.addEventListener('paste', function(e) {
+  var t = e.target && e.target.closest ? e.target.closest('[data-paste]') : null; if (!t) return;
+  var items = (e.clipboardData && e.clipboardData.items) || [], fs = [];
+  for (var i = 0; i < items.length; i++) if (items[i].kind === 'file') { var f = items[i].getAsFile(); if (f) fs.push(f); }
+  if (pasteAdd_(t.getAttribute('data-paste'), fs)) e.preventDefault();
+  else { var m = document.getElementById('uplMsg'); if (m) m.textContent = '剪貼簿裡沒有圖片，請先截圖（Win+Shift+S）再貼上'; }
+});
+document.addEventListener('dragover', function(e) { var t = e.target && e.target.closest ? e.target.closest('[data-paste]') : null; if (t) { e.preventDefault(); t.classList.add('over'); } });
+document.addEventListener('dragleave', function(e) { var t = e.target && e.target.closest ? e.target.closest('[data-paste]') : null; if (t) t.classList.remove('over'); });
+document.addEventListener('drop', function(e) { var t = e.target && e.target.closest ? e.target.closest('[data-paste]') : null; if (!t) return; e.preventDefault(); t.classList.remove('over'); pasteAdd_(t.getAttribute('data-paste'), e.dataTransfer && e.dataTransfer.files); });
+document.addEventListener('click', function(e) {
+  var t = e.target; if (!t || !t.getAttribute || !t.getAttribute('data-copycoord')) return; e.preventDefault();
+  var c = zmCoord(); if (!c) return;
+  var txt = c[0].toFixed(6) + ', ' + c[1].toFixed(6);
+  var done = function(ok) { t.textContent = ok ? '已複製 ' + txt : '複製失敗，座標：' + txt; };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function() { done(true); }, function() { done(false); }); else done(false);
+});
 function setDirty(v) { dirty = v; $('stat').textContent = v ? '有尚未儲存的內容' : '已儲存'; }
 $('btnPrint').addEventListener('click', function() { window.print(); });
 $('btnSave').addEventListener('click', function() {
