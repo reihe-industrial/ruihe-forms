@@ -149,6 +149,20 @@
       border: 1px dashed var(--line); border-radius: 8px; padding: 16px;
       margin-top: 14px; display: none; background: #fbfaf6;
     }
+    /* 115/12/16：次要條件收起來，有填內容會自動展開 */
+    .type-block > .more-fold { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 0; }
+    .more-fold > summary { cursor: pointer; padding: 10px 14px; font-weight: 700; font-size: 13.5px; color: var(--brand-dark); list-style: none; }
+    .more-fold > summary::-webkit-details-marker { display: none; }
+    .more-fold > summary::before { content: '＋ '; }
+    .more-fold[open] > summary::before { content: '－ '; }
+    .more-fold > summary:hover { background: var(--brand-soft); border-radius: 10px; }
+    .more-fold .more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; padding: 4px 14px 14px; align-items: end; }
+    .more-fold .more-grid > .field { display: flex; flex-direction: column; margin: 0; }
+    @media (min-width: 1200px) { .more-fold .more-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .more-fold .more-grid { grid-template-columns: 1fr; } }
+    .zone-fold { grid-column: 1 / -1; }
+    .zone-fold .zone-tip { font-size: 13px; color: var(--muted); margin: 2px 0 6px; }
+    .zone-fold details > summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--brand); padding: 4px 0; }
     .type-block .type-block-title {
       font-weight: 700; font-size: 14px; margin: 0 0 14px; color: var(--brand-dark);
     }
@@ -510,6 +524,9 @@
         <label>需求土地分區</label>
         <div class="zone-checks" data-for="factoryLandZoning"></div><input type="text" id="factoryLandZoning" hidden>
       </div>
+      <details class="more-fold" id="factoryMore">
+        <summary>更多條件（選填）：淨高、電力、用水、天車、裝卸月台、汙水處理</summary>
+        <div class="more-grid">
       <div class="field">
         <label>廠房淨高需求（公尺）</label>
         <div class="hint">例：最低6米</div>
@@ -546,6 +563,8 @@
           <option value="">請選擇</option><option>需要</option><option>不需要</option><option>有無皆可</option>
         </select>
       </div>
+        </div>
+      </details>
       <div class="field">
         <label>廠房其他需求</label>
         <div class="hint">如：需要臨12米路、需要鄰近台積電、要鄰近高速公路...等</div>
@@ -1019,7 +1038,7 @@ function updateDemandTypeFields() {
     lb.classList.toggle('required', !isOwner && lb.getAttribute('data-req') === '1');
   });
   // 要出售/出租（屋主委託）：區塊標題、欄位名稱不要寫「需求」，提示字也改成屋主的說法
-  document.querySelectorAll('.type-block-title, .type-block > .field > label:not(.required)').forEach(function(lb) {
+  document.querySelectorAll('.type-block-title, .type-block > .field > label:not(.required), .type-block .more-grid > .field > label:not(.required)').forEach(function(lb) {
     if (lb.closest('.buy-field, .rent-field') || lb.children.length) return;
     if (lb.getAttribute('data-o2') === null) lb.setAttribute('data-o2', lb.textContent);
     var t = lb.getAttribute('data-o2');
@@ -1039,6 +1058,12 @@ function updateDemandTypeFields() {
   document.querySelectorAll('.rent-field').forEach(function(el) { el.style.display = showRent ? 'block' : 'none'; });
 }
 document.getElementById('demandTypeSelect').addEventListener('change', updateDemandTypeFields);
+setInterval(function() {   // 115/12/16：「更多條件」裡有填內容（修改舊客需、草稿帶入）就自動展開
+  [].forEach.call(document.querySelectorAll('.more-fold'), function(d) {
+    if (d.open) return;
+    if ([].some.call(d.querySelectorAll('input, select, textarea'), function(el) { return el.value && String(el.value).trim(); })) d.open = true;
+  });
+}, 700);
 
 document.getElementById('factoryCrane').addEventListener('change', function() {
   document.getElementById('craneTonBlock').style.display = (this.value === '需要') ? 'block' : 'none';
@@ -2237,11 +2262,15 @@ RuiheFormUI.init({
         var keep = inp.value.split(/[、,，]/).map(function(x) { return x.trim(); }).filter(function(v) { return v && (out.indexOf(v) !== -1 || !ALL[v]); });
         inp.value = keep.join('、'); inp.dispatchEvent(new Event('change', { bubbles: true }));
       }
-      box.innerHTML = out.map(function(z) { return '<label><input type="checkbox" value="' + z + '"> ' + z + '</label>'; }).join('') +
+      var labels = out.map(function(z) { return '<label><input type="checkbox" value="' + z + '"> ' + z + '</label>'; }).join('') +
         '<label><input type="checkbox" value="其他" class="zoneOther"> 其他</label><input type="text" class="zoneOtherText" placeholder="請填寫" style="display:none;max-width:260px;">';
+      // 115/12/16：還沒選「需求土地類型」時，不一次列出 40 幾個分區；先收起來，選了類型才列對應的（也可以自己展開看全部）
+      box.innerHTML = ks ? labels : '<div class="zone-fold"><div class="zone-tip">先選上面的「需求土地類型」，這裡只列對應的分區。</div><details><summary>不限類型，列出全部分區</summary><div class="checkbox-group">' + labels + '</div></details></div>';
       box.__last = '\u0000';   // 讓下面的同步把 inp 的內容重新勾回去
     }
     render(false);
+    // 修改舊客需、草稿帶入時，已經有分區內容就自動展開
+    setInterval(function() { var d = box.querySelector('.zone-fold details'); if (d && !d.open && inp.value.trim()) d.open = true; }, 700);
     [].forEach.call(document.querySelectorAll('.landKindCheckbox'), function(cb) { cb.addEventListener('change', function(e) { render(!!e.isTrusted); }); });
   })();
   // 需求類型：修改舊客需帶入時，把單選對回去
