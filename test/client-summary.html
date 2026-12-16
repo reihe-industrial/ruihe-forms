@@ -654,8 +654,8 @@ function buildItems() {
       row: row, order: i, key: cell(row, '_key'),
       closed: String(cell(row, '_closed')) === '1',
       types: splitList(cell(row, '物件類型')),
-      houseKinds: kindsOf_(cell(row, '需求房屋種類'), HOUSE_KINDS),
-      landKinds: kindsOf_(cell(row, '需求土地種類'), LAND_KINDS),
+      houseKinds: kindsOf_(cell(row, '需求房屋種類'), HOUSE_KINDS), houseTags: splitList(cell(row, '需求房屋種類')),
+      landKinds: kindsOf_(cell(row, '需求土地種類'), LAND_KINDS), landTags: splitList(cell(row, '需求土地種類')),
       demand: String(cell(row, '需求類型')).trim(),
       agents: splitList(cell(row, '負責業務')),
       regions: splitRegions(cell(row, '目標區域')),
@@ -845,7 +845,7 @@ function applyAndRender() {
 function typeTags(it) {
   return it.types.map(function(t) {
     var cls = t === '廠房' ? 't-factory' : t === '土地' ? 't-land' : t === '房屋' ? 't-house' : '';
-    var subs = t === '房屋' ? it.houseKinds : t === '土地' ? it.landKinds : [];
+    var subs = t === '房屋' ? it.houseTags : t === '土地' ? it.landTags : [];   // 選「其他」自己輸入的，標籤直接顯示輸入的字
     return '<span class="tag ' + cls + '">' + esc(t) + '</span>' + subs.map(function(k) { return ' <span class="tag sub ' + cls + '">' + esc(k) + '</span>'; }).join('');
   }).join(' ');
 }
