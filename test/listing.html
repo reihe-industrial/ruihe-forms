@@ -226,6 +226,10 @@
     .district-entry.deed-filled { background: #fffbe6; border-radius: 8px; }
     .hint { font-size: 12.5px; color: var(--muted); margin: 2px 0 6px; white-space: pre-line; line-height: 1.55; }
     .hint a { color: var(--brand); overflow-wrap: anywhere; word-break: break-all; }
+    /* 115/12/16：說明裡的網址和「※」重點行要一眼看到 */
+    .hint a.hint-link, .hint a[target="_blank"] { display: inline-block; margin: 3px 0 4px; padding: 3px 10px; border-radius: 8px; background: var(--brand-soft); border: 1px solid #9DB5A5; color: var(--brand-dark); font-weight: 700; font-size: 13.5px; text-decoration: underline; text-underline-offset: 2px; line-height: 1.5; }
+    .hint a.hint-link:hover, .hint a[target="_blank"]:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .hint .hint-strong { display: inline-block; margin-top: 6px; font-size: 14.5px; font-weight: 800; color: var(--ink); }
     .hint.warn-hint { color: var(--danger); font-weight: 700; }
     .sub-form { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; background: #fbfaf6; font-size: 13.5px; }
     .sub-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0; }
@@ -828,7 +832,7 @@
           <div id="entrustList" style="margin-top:8px;"></div>
         </div>
         <div class="field upload-zone">
-          <label>圖片上傳</label>
+          <label id="photoLabel">圖片上傳</label>
           <div class="hint warn-hint">❗ 照片不可以使用街景截圖或他人的圖片；使用 AI 生成的圖片，請在檔名或特色說明註明。</div>
           <div class="hint">放物件照片，可以一次選好幾張，也可以分好幾次選；要保留原圖的在檔案旁勾選「保留原圖」。權狀、謄本這類文件請放在下面的物件資訊上傳。</div>
           <input type="file" id="photoInput" accept="image/*,application/pdf" multiple>
@@ -1280,7 +1284,9 @@ function autoFillOralDates_() {
 // pre-line 這個 CSS 屬性會讓純文字裡的換行符號照樣顯示成換行）。
 function linkify(text) {
   var escaped = String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return escaped.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  // 115/12/16：網址做成醒目的按鈕樣式；「※」開頭的那一行（例如細部計畫查詢）加粗放大
+  return escaped.replace(/(https?:\/\/[^\s<]+)/g, '<a class="hint-link" href="$1" target="_blank" rel="noopener">🔗 $1</a>')
+    .replace(/^(※[^\n]*)$/gm, '<span class="hint-strong">$1</span>');
 }
 // 「一、基本資料」「二、委託內容」是固定寫死在 HTML 裡的共用欄位（不是從
 // FIELD_CONFIG 動態產生的），這幾個必填的標題要另外列在這裡，送出前檢查用。
@@ -1676,7 +1682,7 @@ var FIELD_CONFIG = {
     { label: '屋主是否一年內取得', type: 'select', options: YES_NO, required: true, group: 'acquire' },
     { label: '資訊為實價登錄或屋主提供?', type: 'select-other', options: ['實價登錄','屋主提供'], required: true, group: 'acquire', hint: '都不是的話選「其他」，寫資料是從哪裡來的' },
     { label: '取得年月', type: 'roc-month', required: true, hint: '請選擇年月。年份可以輸入民國年（例如 113）或西元年（例如 2024）', group: 'acquire' },
-    { label: '取得成交價格', type: 'text', required: true, group: 'acquire', hint: '屋主不清楚、實價登錄也查不到的話，請寫實際情況，例如：屋主不清楚、實價登錄查不到' },
+    { label: '取得成交價格', type: 'text', group: 'acquire', hint: '屋主不清楚、實價登錄也查不到的話，請寫實際情況，例如：屋主不清楚、實價登錄查不到' },
     { label: '小學', type: 'text' },
     { label: '國中', type: 'text' },
     { label: '高中', type: 'text' },
@@ -1695,8 +1701,8 @@ var FIELD_CONFIG = {
     { label: '管理費用', type: 'text', hint: '有請寫管理費用金額，無請填0', requiredIf: { label: '管理費', value: '有' } },
     { label: '繳費方式', type: 'select', options: ['月繳','雙月繳','季繳','半年繳','年繳','一次繳'], requiredIf: { label: '管理費', value: '有' }, hint: '管理費選「有」才需要填' },
     { label: '建物朝向', type: 'select', options: DIRECTIONS.concat(['待查']), required: true }, // 115/11/03：當下不知道可以先選「待查」
-    { label: '大門朝向', type: 'select', options: DIRECTIONS, required: true },
-    { label: '落地窗朝向', type: 'select', options: DIRECTIONS, required: true },
+    { label: '大門朝向', type: 'select', options: DIRECTIONS.concat(['待查']), required: true }, // 115/12/16：當下不知道可以先選「待查」
+    { label: '落地窗朝向', type: 'select', options: DIRECTIONS.concat(['待查']), required: true }, // 115/12/16：同上
     { label: '附屬設備', type: 'checkbox-other',
       options: ['冷氣','洗衣機','冰箱','熱水器','瓦斯爐','床組','衣櫃','沙發','餐桌','電視','網路','對講機','保全系統','電梯'] },
     { label: '建築能效標示', type: 'select', options: ['是', '否'], required: true, subForm: 'energy', onlyForEntrust: true, hint: '本標的或社區是否有取得建築能效標示。契約類型是「委託」才需要填\n※建築能效標示查詢\nhttps://igbs-tabc.org/igbs/GreenBuilding.aspx' },
@@ -4414,6 +4420,16 @@ function listingCheck_() {
   if (currentType !== '土地' && document.getElementById('noBuildingNumber').checked && !String(fieldValues['加蓋面積(m²)'] || '').trim()) {
     missingLabels.push('加蓋面積(m²)（有未保存登記的建物，請填加蓋面積）');
   }
+  // 115/12/16：房屋一定要上傳物件照片（修改舊案件時，原本已有照片的就不用再傳）
+  (function() {
+    var pl = document.getElementById('photoLabel');
+    var need = currentType === '房屋';
+    if (pl) pl.classList.toggle('required', need);
+    if (!need) return;
+    var queued = uploadItems.filter(function(it) { return it.cat === '圖片' && !it.cancelled && it.status !== 'error'; }).length;
+    var existing = EDIT_MODE ? document.querySelectorAll('#editPhotoGrid .photo-tile.is-photo').length : 0;
+    if (!queued && !existing) missingLabels.push('圖片上傳（房屋請至少上傳 1 張物件照片）');
+  })();
   var brokerMsg_ = brokerIncomplete_();
   if (brokerMsg_) missingLabels.push(brokerMsg_);
   var entrust_ = selectedContractType_() === '委託';
