@@ -230,8 +230,8 @@
     .hint a.hint-link, .hint a[target="_blank"] { display: inline-block; margin: 2px 0 2px; padding: 1px 8px; border-radius: 8px; background: var(--brand-soft); border: 1px solid #9DB5A5; color: var(--brand-dark); font-weight: 700; font-size: 13.5px; text-decoration: underline; text-underline-offset: 2px; line-height: 1.5; }
     .hint a.hint-link:hover, .hint a[target="_blank"]:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
     /* 從住商清單選（學校、醫院、公園綠地）：標題旁小按鈕＋跳出視窗 */
-    .hbp-btn { margin-left: 8px; padding: 1px 9px; border: 1px solid var(--brand); background: #fff; color: var(--brand); border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; vertical-align: 1px; }
-    .hbp-btn:hover { background: var(--brand-soft); }
+    .hbp-btn { margin-left: 10px; padding: 3px 13px; border: 1px solid var(--brand-dark); background: var(--brand); color: #fff; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; vertical-align: 0; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+    .hbp-btn:hover { background: var(--brand-dark); }
     .hbp-overlay { position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,.38); align-items: center; justify-content: center; padding: 16px; }
     .hbp-dialog { background: #fff; border-radius: 14px; width: min(640px, 100%); max-height: 86vh; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
     .hbp-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 8px; font-size: 15px; color: var(--brand-dark); }
@@ -6680,7 +6680,9 @@ document.getElementById('editBackBtn').addEventListener('click', editBackToList_
 // 電傳 PDF 的文字常用「部首字」（⽇、⺠、⼀…），看起來跟一般字一樣但字元不同，
 // 先用 NFKC 正規化轉回一般字；NFKC 轉不回去的「⺠」另外處理。臺→台跟段名資料一致。
 function normDeedText_(s) {
-  return String(s || '').normalize('NFKC').replace(/\u2EA0/g, '民').replace(/臺/g, '台');
+  // 電傳 PDF 常把「西」「民」「長」…寫成 CJK 部首補充字元（看起來一樣、字元不同，NFKC 不會轉），這裡轉回一般字
+  var RAD_ = { '\u2E9F': '母', '\u2EA0': '民', '\u2EC4': '西', '\u2ED1': '長', '\u2ED8': '青', '\u2EE9': '黃', '\u2EEC': '齊', '\u2EED': '齒', '\u2EEF': '龍', '\u2EF2': '龜' };
+  return String(s || '').normalize('NFKC').replace(/[\u2E9F\u2EA0\u2EC4\u2ED1\u2ED8\u2EE9\u2EEC\u2EED\u2EEF\u2EF2]/g, function(c) { return RAD_[c]; }).replace(/臺/g, '台');
 }
 
 function deedNum_(s) { return parseFloat(String(s).replace(/,/g, '')); }

@@ -409,26 +409,30 @@ function createDistrictEntry() {
   buildingBlock.appendChild(buildingInput);
   // 115/12/10：不知道建號的勾這個，改填地址讓我們查
   var unkLabel = document.createElement('label');
-  unkLabel.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:8px;font-weight:400;cursor:pointer;';
+  unkLabel.style.cssText = 'display:flex;align-items:center;gap:6px;margin:0;font-weight:400;cursor:pointer;';
   var unkCb = document.createElement('input');
   unkCb.type = 'checkbox';
   unkCb.className = 'unknownBuildingCb';
   unkLabel.appendChild(unkCb);
   unkLabel.appendChild(document.createTextNode('不知道建號（勾選後請填下方地址，由我們查）'));
-  buildingBlock.appendChild(unkLabel);
 
   numRow.appendChild(lotBlock);
   numRow.appendChild(buildingBlock);
   wrap.appendChild(numRow);
   // 115/12/15：地號、建號都不知道，只知道地址
   var allLabel = document.createElement('label');
-  allLabel.style.cssText = 'display:flex;align-items:center;gap:6px;margin:-6px 0 14px;font-weight:400;cursor:pointer;';
+  allLabel.style.cssText = 'display:flex;align-items:center;gap:6px;margin:0;font-weight:400;cursor:pointer;';
   var allCb = document.createElement('input');
   allCb.type = 'checkbox';
   allCb.className = 'allUnknownCb';
   allLabel.appendChild(allCb);
   allLabel.appendChild(document.createTextNode('不知道地號、建號，只知道地址（勾選後請填下方地址，段名可不選）'));
-  wrap.appendChild(allLabel);
+  // 115/12/16：兩個「不知道」勾選排在輸入框下面、同一條左邊界，不再一個在右欄、一個在左邊交錯
+  var chkRow = document.createElement('div');
+  chkRow.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin:-4px 0 16px;';
+  chkRow.appendChild(unkLabel);
+  chkRow.appendChild(allLabel);
+  wrap.appendChild(chkRow);
 
   // 謄本種類
   var typeBlock = document.createElement('div');
