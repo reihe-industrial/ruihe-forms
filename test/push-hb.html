@@ -227,27 +227,29 @@ function mapCase(type, g, withId) {
   })();
   add(D, '地板（小窗）', '', 'manual', '平台沒有這欄，請人選');
   if (type === '房屋') { var mo = hbPick(g('管理方式'), HB_MO); add(D, '管理方式（小窗）', mo.join('、'), mo.length ? 'popup' : 'manual', mo.length ? '平台寫「' + t(g('管理方式')) + '」，請確認' : (t(g('管理方式')) ? '平台寫「' + t(g('管理方式')) + '」，住商選項對不上，請人選' : '平台沒填，請人選')); }
+  var leftover = [];   // 沒放進訴求重點的特色說明句子，改放備註
   (function () {   // 訴求重點：特色說明有編號（1、2、…）就一個編號一則；沒有就依標點切短句湊成 ≤20 字；太長的短句不放，留在備註
     var raw = t(g('特色說明')), lines = [], skipped = 0;
     function pack(txt) {
       txt.split(/[，,、。；;！!？?\s\u3000]+/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (c) {
-        if (c.length > 20) { skipped++; return; }
+        if (c.length > 20) { skipped++; leftover.push(c); return; }
         var last = lines.length - 1;
         if (last >= 0 && lines.__open && (lines[last] + '，' + c).length <= 20) lines[last] += '，' + c;
         else if (lines.length < 5) lines.push(c);
+        else leftover.push(c);
       });
     }
     var parts = raw.split(/(?:^|\s)\d{1,2}[、.．)）]/).map(function (x) { return x.trim(); }).filter(Boolean);
     if (parts.length >= 2 && /(?:^|\s)\d{1,2}[、.．)）]/.test(raw)) {
       parts.forEach(function (p) {
-        if (lines.length >= 5) return;
+        if (lines.length >= 5) { leftover.push(p); return; }
         if (p.length <= 20) lines.push(p);
         else { lines.__open = true; var n0 = lines.length; pack(p); lines.__open = false; if (lines.length === n0) skipped++; }
       });
     } else { lines.__open = true; pack(raw); }
     for (var i = 0; i < 5; i++) add(D, '訴求重點' + (i + 1), lines[i] || '', lines[i] ? 'auto' : 'manual', lines[i] ? '由特色說明拆出（≤20 字），請看語意是否順' : (i === 0 && skipped ? '特色說明的句子都超過 20 字，請人改寫' : '特色說明拆不出更多句，可留空'));
   })();
-  add(D, '備註', [t(g('特色說明')), t(g('其他備註說明'))].filter(Boolean).join('\n'), 'auto', '特色說明＋其他備註說明，全文帶入');
+  add(D, '備註', [leftover.join('，'), t(g('其他備註說明'))].filter(Boolean).join('\n'), 'auto', '其他備註說明；特色說明沒放進訴求重點的句子（超過 20 字或超過 5 則）也補在這裡');
 
   /* 委託人 */
   add(E, '委託人姓名', t(g('委託人姓名')), 'auto', '多位以「、」分開，一人一組');
