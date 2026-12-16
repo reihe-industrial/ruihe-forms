@@ -2512,6 +2512,30 @@ function hbpEnsureModal_() {
   document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && ov.style.display !== 'none') close(); });
   hbpModal_ = ov; return ov;
 }
+function hbpNearBlock_(list, st, picked, input, showSel) {   // 視窗最上面：離物件最近的學校（有座標才有）
+  if (!/^S/.test(st.kind)) return;
+  var holder = document.createElement('div'); list.appendChild(holder);
+  hbpObjPoint_().then(function(pt) {
+    if (!pt) return;
+    return hbpGeoLoad_().then(function(geo) {
+      if (!geo || !Object.keys(geo).length) return;
+      var near = hbpNearest_(geo, st.kind, pt, 8); if (!near.length) return;
+      var h = document.createElement('div'); h.className = 'hbp-grp'; h.style.color = 'var(--brand-dark)'; h.textContent = '離物件最近（直線距離）';
+      var box = document.createElement('div'); box.className = 'hbp-chips';
+      near.forEach(function(x) {
+        var ch = document.createElement('span'); ch.className = 'hbp-chip' + (hbpSplit_(input.value).indexOf(x.name) !== -1 ? ' on' : ''); ch.textContent = x.name + '・' + hbpDistText_(x.m);
+        ch.onclick = function() {
+          var cur = hbpSplit_(input.value), i = cur.indexOf(x.name);
+          if (i === -1) cur.push(x.name); else cur.splice(i, 1);
+          input.value = cur.join('、'); input.dispatchEvent(new Event('input', { bubbles: true }));
+          ch.classList.toggle('on'); showSel();
+        };
+        box.appendChild(ch);
+      });
+      holder.appendChild(h); holder.appendChild(box);
+    });
+  });
+}
 function hbpRender_() {
   var ov = hbpEnsureModal_(), st = hbpState_, D = window.HB_PICK, items = hbpItems_(st.kind), input = st.input;
   var body = ov.querySelector('.hbp-body');
@@ -2533,6 +2557,7 @@ function hbpRender_() {
   showSel();
   if (!st.county || !st.town) { list.innerHTML = '<div class="hbp-empty">請先選縣市和區（案件坐落填好會自動帶入）。</div>'; return; }
   var picked = hbpSplit_(input.value);
+  hbpNearBlock_(list, st, picked, input, showSel);
   var groups = [[st.town, false]].concat((D.A[st.county + '|' + st.town] || []).map(function(k) { var p = k.split('|'); return [p[1], true, p[0]]; }));
   var any = false;
   groups.forEach(function(g) {
@@ -2578,6 +2603,69 @@ function attachHbPicker_(input, wrap, label) {
   };
   lab.appendChild(btn);
 }
+
+// ===== 周邊學校自動帶入（115/12/16）：用物件座標（或地址轉座標）找最近的學校；學校座標由後端 schoolGeoGet 提供 =====
+var HBP_NEAR_N_ = { '小學': 3, '國中': 2, '高中': 2, '大學': 1 };
+var hbpGeo_ = null, hbpGeoLoading_ = null, hbpGeocache_ = {}, hbpAutoDone_ = {};
+function hbpGeoLoad_() {   // → Promise<{key: [lat,lng]}>，沒有資料或失敗回傳 {}
+  if (hbpGeo_) return Promise.resolve(hbpGeo_);
+  if (hbpGeoLoading_) return hbpGeoLoading_;
+  var lg = sharedLoginGet_(); if (!lg) return Promise.resolve({});
+  hbpGeoLoading_ = new Promise(function(res) { hbpLoad_(function(x, err) { res(!err); }); }).then(function(ok) {
+    if (!ok) return {};
+    return runServer('schoolGeoGet', lg.name, lg.code).then(function(r) { hbpGeo_ = (r && r.geo) || {}; return hbpGeo_; });
+  }).catch(function() { hbpGeo_ = {}; return hbpGeo_; });
+  return hbpGeoLoading_;
+}
+function hbpDist_(a, b) {   // 公尺
+  var R = 6371000, rad = Math.PI / 180, dLat = (b[0] - a[0]) * rad, dLng = (b[1] - a[1]) * rad;
+  var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function hbpDistText_(m) { return m < 1000 ? ('約' + Math.round(m / 10) * 10 + '公尺') : ('約' + (m / 1000).toFixed(1) + '公里'); }
+function hbpObjPoint_() {   // → Promise<[lat,lng] | null>：先用地圖選的座標，沒有再用地址轉座標
+  var la = document.querySelector('#typeFields [data-label="座標(緯度)"]'), lo = document.querySelector('#typeFields [data-label="座標(經度)"]');
+  var a = la ? parseFloat(la.value) : NaN, b = lo ? parseFloat(lo.value) : NaN;
+  if (isFinite(a) && isFinite(b)) return Promise.resolve([a, b]);
+  var loc = document.querySelector('#typeFields [data-label="案件坐落"]'), det = document.getElementById('detailAddressInput');
+  var addr = (loc ? loc.value.trim() : '') + (det ? det.value.trim() : '');
+  if (!det || !det.value.trim() || addr.length < 8) return Promise.resolve(null);
+  if (hbpGeocache_[addr] !== undefined) return Promise.resolve(hbpGeocache_[addr]);
+  var lg = sharedLoginGet_(); if (!lg) return Promise.resolve(null);
+  return runServer('geocodeAddress', lg.name, lg.code, addr).then(function(r) { return (hbpGeocache_[addr] = (r && isFinite(r.lat) ? [r.lat, r.lng] : null)); }).catch(function() { return (hbpGeocache_[addr] = null); });
+}
+function hbpNearest_(geo, kind, pt, n) {   // → [{name, town, m}]
+  return hbpItems_(kind).map(function(x) {
+    var g = geo[x[0] + '|' + x[1] + '|' + x[2]];
+    return g ? { name: x[2], town: x[1], m: hbpDist_(pt, g) } : null;
+  }).filter(Boolean).sort(function(a, b) { return a.m - b.m; }).slice(0, n);
+}
+var hbpWatchKey_ = '';
+function hbpWatch_() {   // 每 2 秒看一次：房屋表單、學校格是空的、有位置了，就帶入最近的學校（同一個位置只帶一次，業務清掉就不再補）
+  var inputs = {}; ['小學', '國中', '高中', '大學'].forEach(function(l) { inputs[l] = document.querySelector('#typeFields [data-label="' + l + '"]'); });
+  if (!inputs['小學'] || !window.HB_PICK && !hbpLoading_ && false) return;
+  var empties = Object.keys(inputs).filter(function(l) { return inputs[l] && !inputs[l].value.trim(); });
+  if (!empties.length) return;
+  var la = document.querySelector('#typeFields [data-label="座標(緯度)"]'), det = document.getElementById('detailAddressInput'), loc = document.querySelector('#typeFields [data-label="案件坐落"]');
+  var key = (la ? la.value : '') + '|' + (loc ? loc.value : '') + '|' + (det ? det.value : '');
+  if (key === hbpWatchKey_ || hbpAutoDone_[key] || !sharedLoginGet_()) return;
+  hbpWatchKey_ = key;
+  hbpObjPoint_().then(function(pt) {
+    if (!pt) return;
+    return hbpGeoLoad_().then(function(geo) {
+      if (!geo || !Object.keys(geo).length) return;
+      var filled = [];
+      empties.forEach(function(l) {
+        var el = inputs[l]; if (!el || el.value.trim()) return;
+        var r = hbpNearest_(geo, HBP_KIND_[l], pt, HBP_NEAR_N_[l]);
+        if (r.length) { el.value = r.map(function(x) { return x.name; }).join('、'); el.dispatchEvent(new Event('input', { bubbles: true })); filled.push(l); }
+      });
+      hbpAutoDone_[key] = true;
+      if (filled.length) showToast('已依物件位置帶入周邊的' + filled.join('、') + '（可按「從清單選」增減）', 'success', true);
+    });
+  });
+}
+setInterval(function() { try { hbpWatch_(); } catch (e) {} }, 2000);
 
 function renderTypeFields(typeTab) {
   var container = document.getElementById('typeFields');
