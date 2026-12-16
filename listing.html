@@ -227,9 +227,23 @@
     .hint { font-size: 12.5px; color: var(--muted); margin: 2px 0 6px; white-space: pre-line; line-height: 1.55; }
     .hint a { color: var(--brand); overflow-wrap: anywhere; word-break: break-all; }
     /* 115/12/16：說明裡的網址和「※」重點行要一眼看到 */
-    .hint a.hint-link, .hint a[target="_blank"] { display: inline-block; margin: 3px 0 4px; padding: 3px 10px; border-radius: 8px; background: var(--brand-soft); border: 1px solid #9DB5A5; color: var(--brand-dark); font-weight: 700; font-size: 13.5px; text-decoration: underline; text-underline-offset: 2px; line-height: 1.5; }
+    .hint a.hint-link, .hint a[target="_blank"] { display: inline-block; margin: 2px 0 2px; padding: 1px 8px; border-radius: 8px; background: var(--brand-soft); border: 1px solid #9DB5A5; color: var(--brand-dark); font-weight: 700; font-size: 13.5px; text-decoration: underline; text-underline-offset: 2px; line-height: 1.5; }
     .hint a.hint-link:hover, .hint a[target="_blank"]:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
-    .hint .hint-strong { display: inline-block; margin-top: 6px; font-size: 14.5px; font-weight: 800; color: var(--ink); }
+    /* 從住商清單選（學校、醫院、公園綠地） */
+    .hbp-btn { margin-top: 6px; padding: 5px 12px; border: 1px solid var(--brand); background: #fff; color: var(--brand); border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .hbp-btn:hover { background: var(--brand-soft); }
+    .hbp-panel { margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 10px 12px; }
+    .hbp-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+    .hbp-top select, .hbp-top input { width: auto; min-width: 0; padding: 5px 8px; font-size: 13px; }
+    .hbp-list { max-height: 260px; overflow: auto; }
+    .hbp-grp { font-size: 12.5px; font-weight: 700; color: var(--muted); margin: 8px 0 4px; }
+    .hbp-grp.near { color: #b25b00; }
+    .hbp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .hbp-chip { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fbfaf6; font-size: 13px; cursor: pointer; }
+    .hbp-chip:hover { border-color: var(--brand); }
+    .hbp-chip.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .hbp-empty { font-size: 13px; color: var(--muted); padding: 6px 0; }
+    .hint .hint-strong { display: inline-block; margin-top: 2px; margin-right: 6px; font-size: 14.5px; font-weight: 800; color: var(--ink); }
     .hint.warn-hint { color: var(--danger); font-weight: 700; }
     .sub-form { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; background: #fbfaf6; font-size: 13.5px; }
     .sub-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0; }
@@ -468,6 +482,8 @@
     .hint { margin-top: 2px; margin-bottom: 4px; }
     .field > label { margin-bottom: 4px; }
     #typeFields, .card.two-col, .row2, .row3 { align-items: end; }
+    /* 115/12/16：空白太多 → 查詢網址跟「※說明」併成同一行、按鈕縮小、列距縮小 */
+    #typeFields { row-gap: 6px; }
     /* 謄本可以帶入的欄位：淺藍色 */
     .field.deed-able input:not([type=checkbox]):not([type=radio]), .field.deed-able select, .field.deed-able textarea { background: #EAF4FF; border-color: #BCD8F5; }
     .field.deed-able .checkbox-group { background: #EAF4FF; border-radius: 8px; padding: 4px 6px; }
@@ -1285,6 +1301,8 @@ function autoFillOralDates_() {
 function linkify(text) {
   var escaped = String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // 115/12/16：網址做成醒目的按鈕樣式；「※」開頭的那一行（例如細部計畫查詢）加粗放大
+  // 115/12/16：「※說明」下一行的網址接在同一行，省一行高度
+  escaped = escaped.replace(/^(※[^\n]*)\n(?=https?:)/gm, '$1 ');
   return escaped.replace(/(https?:\/\/[^\s<]+)/g, '<a class="hint-link" href="$1" target="_blank" rel="noopener">🔗 $1</a>')
     .replace(/^(※[^\n]*)$/gm, '<span class="hint-strong">$1</span>');
 }
@@ -1520,8 +1538,8 @@ var FIELD_CONFIG = {
       hint: '如果為都市計畫請查詢土地是什麼細部計畫並填寫\n例如：擬定谷關風景特定區計畫細部計畫案、變更臺中市都市計畫(新市政中心專用區南側)細部計畫(配合醫療專用區變更附帶條件修訂土地使用分區管制要點)\n★要注意特定非都有另外的細部計畫規定!!(如：嘉義大埔美)\n※各縣市細部計畫查詢(有些縣市不包含，台中的請點下面的網址)\nhttps://ngis.nlma.gov.tw/TCDPageD2.aspx\n※台中市細部計畫查詢\nhttps://www.ud.taichung.gov.tw/2878076/post' },
     { label: '國土功能分區', type: 'checkbox-region', options: LAND_ZONE_OPTIONS, required: true, hint: '先選國土功能分區，再勾選第幾類（可複選），有顏色的是常用分區\n國土功能分區查詢：https://nluz.nlma.gov.tw/ex3s/ExWeb.aspx' },
     { label: '地段地號及建號', type: 'district-block' },
-    { label: '案件坐落', type: 'text', required: true, autoFromDistrict: true, hint: '請填寫縣市及區，範例：台中市南屯區' },
-    { label: '產業園區名稱', type: 'select-other', required: true, options: [], extraDetailFor: ['區外'], skipOtherOption: true, dynamicParkOptions: true,
+    { wide: true, label: '案件坐落', type: 'text', required: true, autoFromDistrict: true, hint: '請填寫縣市及區，範例：台中市南屯區' },
+    { wide: true, label: '產業園區名稱', type: 'select-other', required: true, options: [], extraDetailFor: ['區外'], skipOtherOption: true, dynamicParkOptions: true,
       hint: '請選擇所在的產業園區；非產業園區管理局管轄的產業園區請選「區外」\n※工業區土地應用系統\nhttps://land.bip.gov.tw/gis/\n※台灣用地供給與服務資訊網-園區資訊查詢\nhttps://land.bip.gov.tw/supply/Environ/' },
     { label: '詳細地址', type: 'address-detail', required: true, hint: '有兩個以上門牌時，用「；」分開，例如：環工九路7號；環工九路9號' },
     { label: '土地面積(m²)', type: 'number', required: true, showPing: true },
@@ -2436,6 +2454,103 @@ function openMapPicker_(initial, onDone) {
   }).catch(function(err) { mapSetNote_(err.message || '地圖載入失敗', true); });
 }
 
+// ===== 從住商清單選學校、醫院、公園綠地（115/12/16）：本區＋相鄰區；選到的名稱寫進原本的文字欄，送出、修改、草稿都不用動 =====
+var HBP_KIND_ = { '小學': 'S5', '國中': 'S4', '高中': 'S23', '大學': 'S1', '醫療機構': 'H', '公園綠地': 'P' };
+var hbpLoading_ = null;
+function hbpLoad_(cb) {
+  if (window.HB_PICK) return cb();
+  if (hbpLoading_) { hbpLoading_.push(cb); return; }
+  hbpLoading_ = [cb];
+  var sc = document.createElement('script'); sc.src = 'lib/hbpick.js?v=20261216';
+  sc.onload = function() { var q = hbpLoading_; hbpLoading_ = null; q.forEach(function(f) { f(); }); };
+  sc.onerror = function() { var q = hbpLoading_; hbpLoading_ = null; q.forEach(function(f) { f(null, true); }); };
+  document.head.appendChild(sc);
+}
+function hbpItems_(kind) {   // → [[縣市, 區, 名稱], ...]
+  var D = window.HB_PICK;
+  if (kind === 'H') return D.H;
+  if (kind === 'P') return D.P;
+  var lv = kind.slice(1).split('');
+  return D.S.filter(function(x) { return lv.indexOf(x[2]) !== -1; }).map(function(x) { return [x[0], x[1], x[3]]; });
+}
+function hbpSplit_(v) { return String(v || '').split(/[、,，;；]+/).map(function(x) { return x.trim(); }).filter(Boolean); }
+function hbpGuess_() {   // 從案件坐落（沒有的話從第一筆地號的縣市區）猜 縣市＋區
+  var txt = '';
+  var loc = document.querySelector('#typeFields [data-label="案件坐落"]');
+  if (loc && loc.value) txt = loc.value;
+  txt = String(txt).replace(/臺/g, '台');
+  var best = null;
+  Object.keys(window.HB_PICK.A).forEach(function(k) {
+    var p = k.split('|');
+    if (txt.indexOf(p[0]) === 0 && txt.indexOf(p[1]) !== -1) best = p;
+  });
+  return best;
+}
+function attachHbPicker_(input, wrap, label) {
+  var kind = HBP_KIND_[label];
+  var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'hbp-btn';
+  btn.textContent = '📋 從清單選（本區＋鄰近區）';
+  var panel = document.createElement('div'); panel.className = 'hbp-panel'; panel.style.display = 'none';
+  wrap.appendChild(btn); wrap.appendChild(panel);
+  var county = '', town = '';
+  function render() {
+    var D = window.HB_PICK, items = hbpItems_(kind);
+    var counties = {}, towns = {};
+    D.S.forEach(function(x) { counties[x[0]] = 1; });
+    Object.keys(D.A).forEach(function(k) { var p = k.split('|'); counties[p[0]] = 1; (towns[p[0]] = towns[p[0]] || {})[p[1]] = 1; });
+    var q = (panel.querySelector('.hbp-q') || {}).value || '';
+    panel.innerHTML = '';
+    var top = document.createElement('div'); top.className = 'hbp-top';
+    var cs = document.createElement('select'); cs.innerHTML = '<option value="">縣市</option>' + Object.keys(counties).map(function(c) { return '<option' + (c === county ? ' selected' : '') + '>' + c + '</option>'; }).join('');
+    var ts = document.createElement('select'); ts.innerHTML = '<option value="">區</option>' + Object.keys(towns[county] || {}).map(function(c) { return '<option' + (c === town ? ' selected' : '') + '>' + c + '</option>'; }).join('');
+    var qi = document.createElement('input'); qi.type = 'text'; qi.className = 'hbp-q'; qi.placeholder = '搜尋名稱'; qi.value = q;
+    var cl = document.createElement('button'); cl.type = 'button'; cl.className = 'hbp-btn'; cl.style.marginTop = '0'; cl.textContent = '收起來';
+    cs.onchange = function() { county = cs.value; town = ''; render(); };
+    ts.onchange = function() { town = ts.value; render(); };
+    qi.oninput = function() { var pos = qi.selectionStart; render(); var n = panel.querySelector('.hbp-q'); n.focus(); n.setSelectionRange(pos, pos); };
+    cl.onclick = function() { panel.style.display = 'none'; };
+    top.appendChild(cs); top.appendChild(ts); top.appendChild(qi); top.appendChild(cl);
+    panel.appendChild(top);
+    var list = document.createElement('div'); list.className = 'hbp-list'; panel.appendChild(list);
+    if (!county || !town) { list.innerHTML = '<div class="hbp-empty">請先選縣市和區（案件坐落填好會自動帶入）。</div>'; return; }
+    var picked = hbpSplit_(input.value);
+    var groups = [[town, false]].concat((D.A[county + '|' + town] || []).map(function(k) { var p = k.split('|'); return [p[1], true, p[0]]; }));
+    var any = false;
+    groups.forEach(function(g) {
+      var c = g[2] || county;
+      var names = items.filter(function(x) { return x[0] === c && x[1] === g[0] && (!q || x[2].indexOf(q) !== -1); }).map(function(x) { return x[2]; });
+      if (!names.length) return;
+      any = true;
+      var h = document.createElement('div'); h.className = 'hbp-grp' + (g[1] ? ' near' : '');
+      h.textContent = g[1] ? ('鄰近：' + (g[2] && g[2] !== county ? g[2] : '') + g[0]) : ('本區：' + g[0]);
+      var box = document.createElement('div'); box.className = 'hbp-chips';
+      names.forEach(function(n) {
+        var ch = document.createElement('span'); ch.className = 'hbp-chip' + (picked.indexOf(n) !== -1 ? ' on' : ''); ch.textContent = n;
+        ch.onclick = function() {
+          var cur = hbpSplit_(input.value), i = cur.indexOf(n);
+          if (i === -1) cur.push(n); else cur.splice(i, 1);
+          input.value = cur.join('、');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          ch.classList.toggle('on');
+        };
+        box.appendChild(ch);
+      });
+      list.appendChild(h); list.appendChild(box);
+    });
+    if (!any) list.innerHTML = '<div class="hbp-empty">這個範圍在住商清單裡沒有資料，可以直接在上面的格子手填。</div>';
+  }
+  btn.onclick = function() {
+    if (panel.style.display !== 'none') { panel.style.display = 'none'; return; }
+    btn.textContent = '載入清單中…';
+    hbpLoad_(function(x, err) {
+      btn.textContent = '📋 從清單選（本區＋鄰近區）';
+      if (err) { alert('清單載入失敗，請稍後再試，或直接手填'); return; }
+      var g = hbpGuess_(); if (g) { county = g[0]; town = g[1]; }
+      panel.style.display = 'block'; render();
+    });
+  };
+}
+
 function renderTypeFields(typeTab) {
   var container = document.getElementById('typeFields');
   // 先把地段區塊搬回暫存區，不然清空欄位時它會跟著被清掉
@@ -2448,7 +2563,7 @@ function renderTypeFields(typeTab) {
   fields.forEach(function(f) {
     if (f.type === 'district-block') { container.appendChild(districtBlockEl_); return; }
     var wrap = document.createElement('div');
-    wrap.className = 'field' + (WIDE_FIELD_TYPES.indexOf(f.type) !== -1 ? ' field-wide' : '');
+    wrap.className = 'field' + ((WIDE_FIELD_TYPES.indexOf(f.type) !== -1 || f.wide) ? ' field-wide' : '');
     if (f.group) wrap.setAttribute('data-group', f.group);
 
     var lbl = document.createElement('label');
@@ -2997,6 +3112,7 @@ function renderTypeFields(typeTab) {
       }
     }
     wrap.appendChild(el);
+    if (HBP_KIND_[f.label] && f.type === 'text') attachHbPicker_(el, wrap, f.label);
     if (f.type === 'roc-date' || f.type === 'roc-month') attachRocPreview_(el);
     if (f.type === 'roc-date' && f.label === '建築完成日') attachDateTextToggle_(el);
 

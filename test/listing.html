@@ -1538,8 +1538,8 @@ var FIELD_CONFIG = {
       hint: '如果為都市計畫請查詢土地是什麼細部計畫並填寫\n例如：擬定谷關風景特定區計畫細部計畫案、變更臺中市都市計畫(新市政中心專用區南側)細部計畫(配合醫療專用區變更附帶條件修訂土地使用分區管制要點)\n★要注意特定非都有另外的細部計畫規定!!(如：嘉義大埔美)\n※各縣市細部計畫查詢(有些縣市不包含，台中的請點下面的網址)\nhttps://ngis.nlma.gov.tw/TCDPageD2.aspx\n※台中市細部計畫查詢\nhttps://www.ud.taichung.gov.tw/2878076/post' },
     { label: '國土功能分區', type: 'checkbox-region', options: LAND_ZONE_OPTIONS, required: true, hint: '先選國土功能分區，再勾選第幾類（可複選），有顏色的是常用分區\n國土功能分區查詢：https://nluz.nlma.gov.tw/ex3s/ExWeb.aspx' },
     { label: '地段地號及建號', type: 'district-block' },
-    { label: '案件坐落', type: 'text', required: true, autoFromDistrict: true, hint: '請填寫縣市及區，範例：台中市南屯區' },
-    { label: '產業園區名稱', type: 'select-other', required: true, options: [], extraDetailFor: ['區外'], skipOtherOption: true, dynamicParkOptions: true,
+    { wide: true, label: '案件坐落', type: 'text', required: true, autoFromDistrict: true, hint: '請填寫縣市及區，範例：台中市南屯區' },
+    { wide: true, label: '產業園區名稱', type: 'select-other', required: true, options: [], extraDetailFor: ['區外'], skipOtherOption: true, dynamicParkOptions: true,
       hint: '請選擇所在的產業園區；非產業園區管理局管轄的產業園區請選「區外」\n※工業區土地應用系統\nhttps://land.bip.gov.tw/gis/\n※台灣用地供給與服務資訊網-園區資訊查詢\nhttps://land.bip.gov.tw/supply/Environ/' },
     { label: '詳細地址', type: 'address-detail', required: true, hint: '有兩個以上門牌時，用「；」分開，例如：環工九路7號；環工九路9號' },
     { label: '土地面積(m²)', type: 'number', required: true, showPing: true },
@@ -2563,7 +2563,7 @@ function renderTypeFields(typeTab) {
   fields.forEach(function(f) {
     if (f.type === 'district-block') { container.appendChild(districtBlockEl_); return; }
     var wrap = document.createElement('div');
-    wrap.className = 'field' + (WIDE_FIELD_TYPES.indexOf(f.type) !== -1 ? ' field-wide' : '');
+    wrap.className = 'field' + ((WIDE_FIELD_TYPES.indexOf(f.type) !== -1 || f.wide) ? ' field-wide' : '');
     if (f.group) wrap.setAttribute('data-group', f.group);
 
     var lbl = document.createElement('label');
