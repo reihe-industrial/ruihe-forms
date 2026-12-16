@@ -109,6 +109,7 @@
     .tag.t-factory { background: var(--t-factory-soft); color: var(--t-factory); }
     .tag.t-land { background: var(--t-land-soft); color: var(--t-land); }
     .tag.t-house { background: var(--t-house-soft); color: var(--t-house); }
+    .tag.sub { font-weight: 500; background: #fff; border: 1px solid currentColor; }
     .tag.rs { background: #fff; border: 1px solid var(--line); color: var(--ink); }
 
     /* 電腦：表格 */
@@ -303,6 +304,10 @@
               <span class="flabel">物件類型</span>
               <div class="chips" id="typeChips" role="group" aria-label="物件類型"></div>
             </div>
+            <div class="span2" id="subWrap" hidden>
+              <span class="flabel">細項</span>
+              <div class="chips" id="subChips" role="group" aria-label="細項"></div>
+            </div>
             <div>
               <span class="flabel">買／租</span>
               <div class="chips" id="rsChips" role="group" aria-label="買／租"></div>
@@ -483,6 +488,13 @@ var FILTER_KEY = 'ruihe_client_summary_filters_v1';
 var POLL_MS = 5 * 60 * 1000;
 var DESKTOP_QUERY = window.matchMedia('(min-width: 900px)');
 var TYPE_ORDER = ['廠房', '土地', '房屋'];
+var HOUSE_KINDS = ['無電梯公寓', '華廈(10樓含以下)', '大樓(11樓以上)', '透天', '別墅', '一般套房', '商務套房', '學生套房', '樓中樓', '農舍', '其他'];
+var LAND_KINDS = ['工業地', '農地', '建地', '其他'];
+function kindsOf_(raw, std) {   // 勾的細項；不在標準清單裡的（業務自己輸入的）一律歸「其他」
+  var out = [];
+  splitList(raw).forEach(function(k) { var v = std.indexOf(k) !== -1 ? k : '其他'; if (out.indexOf(v) === -1) out.push(v); });
+  return out;
+}
 var URGENCY_ORDER = ['非常急', '普通', '不急'];
 
 // 坪數、總價、租金欄位（依物件類型、買／租）
@@ -642,6 +654,8 @@ function buildItems() {
       row: row, order: i, key: cell(row, '_key'),
       closed: String(cell(row, '_closed')) === '1',
       types: splitList(cell(row, '物件類型')),
+      houseKinds: kindsOf_(cell(row, '需求房屋種類'), HOUSE_KINDS),
+      landKinds: kindsOf_(cell(row, '需求土地種類'), LAND_KINDS),
       demand: String(cell(row, '需求類型')).trim(),
       agents: splitList(cell(row, '負責業務')),
       regions: splitRegions(cell(row, '目標區域')),
@@ -678,7 +692,7 @@ function demandLines(it) {
 }
 
 // ---------------- 篩選 ----------------
-function emptyFilters() { return { type: '', rs: '', mine: '', county: '', town: '', keyword: '', area: '', price: '', rent: '' }; }
+function emptyFilters() { return { type: '', sub: '', rs: '', mine: '', county: '', town: '', keyword: '', area: '', price: '', rent: '' }; }
 function renderChips(boxId, values, current, key) {
   var html = values.map(function(v) {
     return '<button type="button" data-v="' + esc(v[0]) + '" aria-pressed="' + (current === v[0]) + '">' + esc(v[1]) + '</button>';
@@ -690,10 +704,18 @@ function renderChips(boxId, values, current, key) {
     if (!b) return;
     filters[key] = b.getAttribute('data-v');
     renderChips(boxId, values, filters[key], key);
+    if (key === 'type') { filters.sub = ''; buildSubChips(); }
     applyAndRender();
   };
 }
+function buildSubChips() {
+  var list = filters.type === '房屋' ? HOUSE_KINDS : filters.type === '土地' ? LAND_KINDS : null;
+  $('subWrap').hidden = !list;
+  if (!list) { filters.sub = ''; $('subChips').innerHTML = ''; return; }
+  renderChips('subChips', [['', '全部']].concat(list.map(function(k) { return [k, k]; })), filters.sub, 'sub');
+}
 function buildFilterOptions() {
+  buildSubChips();
   renderChips('typeChips', [['', '全部']].concat(TYPE_ORDER.map(function(t) { return [t, t]; })), filters.type, 'type');
   renderChips('rsChips', [['', '全部'], ['買', '買'], ['租', '租']], filters.rs, 'rs');
   renderChips('mineChips', [['', '全公司'], ['mine', '只看我的']], filters.mine, 'mine');
@@ -746,6 +768,7 @@ function filtered() {
   var area = num(filters.area), price = num(filters.price), rent = num(filters.rent);
   return items.filter(function(it) {
     if (filters.type && it.types.indexOf(filters.type) === -1) return false;
+    if (filters.sub && (filters.type === '房屋' ? it.houseKinds : it.landKinds).indexOf(filters.sub) === -1) return false;
     if (filters.rs === '出' && !isOwnerD(it)) return false;
     if (filters.rs === '詢' && it.demand !== '詢問特定物件' && it.demand !== '其他') return false;
     if (filters.rs === '買' && !wantsBuy(it)) return false;
@@ -765,7 +788,7 @@ function filtered() {
 }
 function activeFilterCount() {
   var n = 0;
-  ['type', 'rs', 'mine', 'county', 'area', 'price', 'rent'].forEach(function(k) { if (filters[k]) n++; });
+  ['type', 'sub', 'rs', 'mine', 'county', 'area', 'price', 'rent'].forEach(function(k) { if (filters[k]) n++; });
   if (filters.keyword.trim()) n++;
   return n;
 }
@@ -822,7 +845,8 @@ function applyAndRender() {
 function typeTags(it) {
   return it.types.map(function(t) {
     var cls = t === '廠房' ? 't-factory' : t === '土地' ? 't-land' : t === '房屋' ? 't-house' : '';
-    return '<span class="tag ' + cls + '">' + esc(t) + '</span>';
+    var subs = t === '房屋' ? it.houseKinds : t === '土地' ? it.landKinds : [];
+    return '<span class="tag ' + cls + '">' + esc(t) + '</span>' + subs.map(function(k) { return ' <span class="tag sub ' + cls + '">' + esc(k) + '</span>'; }).join('');
   }).join(' ');
 }
 function isMine(it) { return auth && it.agents.indexOf(auth.name) !== -1; }

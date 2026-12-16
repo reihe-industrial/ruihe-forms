@@ -567,6 +567,8 @@ function subsOf_(types, main, zoning) {
   if (main === '土地') {
     var s = types.filter(function(t) { return ['農地', '建地', '工業地'].indexOf(t) !== -1; });
     if (!s.length && types.indexOf('工業用地') !== -1) s = ['工業地'];
+    // 土地類型不是農地、建地、工業地的（林地、養殖、其他…），搜尋一律歸「其他」
+    if (types.some(function(t) { return ['土地', '農地', '建地', '工業地', '工業用地'].indexOf(t) === -1; }) && s.indexOf('其他') === -1) s = s.concat(['其他']);
     if (!s.length) { // 住商的土地沒有土地類型：從使用分區判斷
       var z = String(zoning || '');
       s = [/工業|丁種/.test(z) ? '工業地' : /農牧|農業區/.test(z) ? '農地' : /住宅|商業|建築用地/.test(z) ? '建地' : '其他'];
