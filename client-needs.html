@@ -478,13 +478,11 @@
     </div>
 
     <div class="field" id="landKindBlock" style="display:none;">
-      <label class="required">需求土地種類（可複選）</label>
+      <label class="required">需求土地類型（可複選）</label>
       <div class="checkbox-group" id="landKindGroup">
-        <label><input type="checkbox" class="landKindCheckbox" value="建廠用">建廠用</label>
+        <label><input type="checkbox" class="landKindCheckbox" value="工業地">工業地</label>
         <label><input type="checkbox" class="landKindCheckbox" value="農地">農地</label>
         <label><input type="checkbox" class="landKindCheckbox" value="建地">建地</label>
-        <label><input type="checkbox" class="landKindCheckbox" value="停車場用">停車場用</label>
-        <label><input type="checkbox" class="landKindCheckbox" value="倉儲用">倉儲用</label>
         <label><input type="checkbox" class="landKindCheckbox" value="其他" id="landKindOtherCheckbox">其他</label>
       </div>
       <input type="text" id="landUseOtherInput" class="other-input" placeholder="請輸入土地種類／用途" style="display:none;">
@@ -586,6 +584,23 @@
     <!-- 房屋區塊 -->
     <div class="type-block" id="houseBlock">
       <div class="type-block-title">房屋需求</div>
+      <div class="field full" id="houseKindBlock" style="grid-column:1/-1;">
+        <label class="required">需求房屋種類（可複選）</label>
+        <div class="checkbox-group" id="houseKindGroup">
+          <label><input type="checkbox" class="houseKindCheckbox" value="無電梯公寓">無電梯公寓</label>
+          <label><input type="checkbox" class="houseKindCheckbox" value="華廈(10樓含以下)">華廈(10樓含以下)</label>
+          <label><input type="checkbox" class="houseKindCheckbox" value="大樓(11樓以上)">大樓(11樓以上)</label>
+          <label><input type="checkbox" class="houseKindCheckbox" value="透天">透天</label>
+          <label><input type="checkbox" class="houseKindCheckbox" value="別墅">別墅</label>
+          <label><input type="checkbox" class="houseKindCheckbox" value="一般套房">一般套房</label>
+          <label><input type="checkbox" class="houseKindCheckbox" value="商務套房">商務套房</label>
+          <label><input type="checkbox" class="houseKindCheckbox" value="學生套房">學生套房</label>
+          <label><input type="checkbox" class="houseKindCheckbox" value="樓中樓">樓中樓</label>
+          <label><input type="checkbox" class="houseKindCheckbox" value="農舍">農舍</label>
+          <label><input type="checkbox" class="houseKindCheckbox" value="其他" id="houseKindOtherCheckbox">其他</label>
+        </div>
+        <input type="text" id="houseKindOtherInput" class="other-input" placeholder="請輸入房屋種類" style="display:none;">
+      </div>
       <div class="field buy-field"><label class="required">房屋需求坪數</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="houseAreaBuyMin" placeholder="最少" aria-label="最少"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="houseAreaBuyMax" placeholder="最多" aria-label="最多"><span class="range-unit">坪</span></div></div>
       <div class="field buy-field"><label>房屋總價</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="housePriceBuyMin" placeholder="最低" aria-label="最低"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="housePriceBuyMax" placeholder="最高" aria-label="最高"><select class="range-unit-sel" id="housePriceBuyUnit" aria-label="單位"><option value="萬">萬</option><option value="億">億</option><option value="元">元</option></select></div></div>
       <div class="field rent-field"><label class="required">房屋需求坪數(承租)</label><div class="range-row"><input type="number" inputmode="decimal" step="any" min="0" id="houseAreaRentMin" placeholder="最少" aria-label="最少"><span>～</span><input type="number" inputmode="decimal" step="any" min="0" id="houseAreaRentMax" placeholder="最多" aria-label="最多"><span class="range-unit">坪</span></div></div>
@@ -963,9 +978,14 @@ function updatePropertyTypeBlocks() {
   document.getElementById('landBlock').style.display = checked.indexOf('土地') !== -1 ? 'grid' : 'none';
   document.getElementById('houseBlock').style.display = checked.indexOf('房屋') !== -1 ? 'grid' : 'none';
   document.getElementById('landKindBlock').style.display = checked.indexOf('土地') !== -1 ? 'block' : 'none';
-  var landBuildFactory = checked.indexOf('土地') !== -1 && !!document.querySelector('.landKindCheckbox[value="建廠用"]:checked');
+  var landBuildFactory = checked.indexOf('土地') !== -1 && !!document.querySelector('.landKindCheckbox[value="工業地"]:checked');
   document.getElementById('industryBlock').style.display = (checked.indexOf('廠房') !== -1 || landBuildFactory) ? 'block' : 'none';
 }
+document.querySelectorAll('.houseKindCheckbox').forEach(function(cb) {
+  cb.addEventListener('change', function() {
+    document.getElementById('houseKindOtherInput').style.display = document.getElementById('houseKindOtherCheckbox').checked ? 'block' : 'none';
+  });
+});
 document.querySelectorAll('.landKindCheckbox').forEach(function(cb) {
   cb.addEventListener('change', function() {
     document.getElementById('landUseOtherInput').style.display =
@@ -1185,6 +1205,11 @@ function collectFormData_() {
     return cb.value;
   }).filter(function(v) { return v; });
 
+  var houseKindList = Array.prototype.slice.call(document.querySelectorAll('.houseKindCheckbox:checked')).map(function(cb) {
+    if (cb.value === '其他') return document.getElementById('houseKindOtherInput').value.trim();
+    return cb.value;
+  }).filter(function(v) { return v; });
+
   var landKindList = Array.prototype.slice.call(document.querySelectorAll('.landKindCheckbox:checked')).map(function(cb) {
     if (cb.value === '其他') return document.getElementById('landUseOtherInput').value.trim();
     return cb.value;
@@ -1265,6 +1290,7 @@ function collectFormData_() {
     houseAge: document.getElementById('houseAge').value.trim(),
     houseParking: document.getElementById('houseParking').value,
     houseOther: document.getElementById('houseOther').value.trim(),
+    houseKind: houseKindList.join('、'),
 
     region: regionList.join('、'),
 
@@ -1310,7 +1336,8 @@ function clientCheck_() {
   var srcSel = document.getElementById('sourceSelect');
   if (!srcSel.value || (srcSel.value === '其他' && !document.getElementById('sourceOtherInput').value.trim())) missing.push('資訊來源');
   if (!noProp && propertyTypes.indexOf('土地') !== -1 && !document.querySelectorAll('.landKindCheckbox:checked').length &&
-      !(document.getElementById('landKindOtherInput') && document.getElementById('landKindOtherInput').value.trim())) missing.push('需求土地種類（可複選）');
+      !(document.getElementById('landKindOtherInput') && document.getElementById('landKindOtherInput').value.trim())) missing.push('需求土地類型（可複選）');
+  if (!noProp && propertyTypes.indexOf('房屋') !== -1 && !document.querySelectorAll('.houseKindCheckbox:checked').length) missing.push('需求房屋種類（可複選）');
   if (propertyTypes.indexOf('廠房') !== -1 && !isOwner && !noProp) {
     var hasIndustry = document.querySelectorAll('#industryCheckGroup input:checked').length > 0 || !!document.getElementById('industryOtherInput').value.trim();
     if (!hasIndustry) missing.push('產業類別');
@@ -1352,7 +1379,7 @@ document.getElementById('submitBtn').addEventListener('click', function() {
   var demandParts_ = [];
   if (data.propertyTypes.indexOf('廠房') !== -1) demandParts_.push('廠房：' + [data.factoryAreaBuy && ('買' + rangeWithUnit_(data.factoryAreaBuy, '坪')), data.factoryPriceBuy && ('總價' + rangeWithUnit_(data.factoryPriceBuy, '萬')), data.factoryAreaRent && ('租' + rangeWithUnit_(data.factoryAreaRent, '坪')), data.factoryRent && ('租金' + rangeWithUnit_(data.factoryRent, '元/坪/月')), data.factoryHeight && ('淨高' + data.factoryHeight), data.factoryPower && ('電力' + data.factoryPower)].filter(Boolean).join('、'));
   if (data.propertyTypes.indexOf('土地') !== -1) demandParts_.push('土地：' + [data.landAreaBuy && ('買' + rangeWithUnit_(data.landAreaBuy, '坪')), data.landPriceBuy && ('總價' + rangeWithUnit_(data.landPriceBuy, '萬')), data.landAreaRent && ('租' + rangeWithUnit_(data.landAreaRent, '坪')), data.landRent && ('租金' + rangeWithUnit_(data.landRent, '元/坪/月')), data.landUse && ('種類' + data.landUse)].filter(Boolean).join('、'));
-  if (data.propertyTypes.indexOf('房屋') !== -1) demandParts_.push('房屋：' + [data.houseAreaBuy && ('買' + rangeWithUnit_(data.houseAreaBuy, '坪')), data.housePriceBuy && ('總價' + rangeWithUnit_(data.housePriceBuy, '萬')), data.houseAreaRent && ('租' + rangeWithUnit_(data.houseAreaRent, '坪')), data.houseRent && ('租金' + rangeWithUnit_(data.houseRent, '元/月')), data.houseLayout && ('房型' + data.houseLayout)].filter(Boolean).join('、'));
+  if (data.propertyTypes.indexOf('房屋') !== -1) demandParts_.push('房屋：' + [data.houseAreaBuy && ('買' + rangeWithUnit_(data.houseAreaBuy, '坪')), data.housePriceBuy && ('總價' + rangeWithUnit_(data.housePriceBuy, '萬')), data.houseAreaRent && ('租' + rangeWithUnit_(data.houseAreaRent, '坪')), data.houseRent && ('租金' + rangeWithUnit_(data.houseRent, '元/月')), data.houseKind && ('種類' + data.houseKind), data.houseLayout && ('房型' + data.houseLayout)].filter(Boolean).join('、'));
   showConfirmDialog_('送出前確認（客需）', [
     ['負責業務', data.business],
     ['客戶', [data.clientName, data.contactPerson, data.contactPhone].filter(Boolean).join('｜')],
@@ -1391,6 +1418,7 @@ document.getElementById('submitBtn').addEventListener('click', function() {
       document.getElementById('industryOtherInput').style.display = 'none';
       document.getElementById('sourceOtherInput').style.display = 'none';
       document.getElementById('landUseOtherInput').style.display = 'none';
+      document.getElementById('houseKindOtherInput').style.display = 'none';
       document.getElementById('regionEntries').innerHTML = '';
       createRegionEntry();
       document.getElementById('fillDate').value = new Date().toISOString().slice(0, 10);
@@ -1701,7 +1729,7 @@ var FIELD_LABELS_ = ['時間戳記', '負責業務', '填表日期', '資訊來�
   '地形需求', '鄰路寬度需求', '需求土地種類', '需求土地分區(土地)', '土地其他需求',
   '房屋需求坪數', '房屋總價(萬元)', '房屋需求坪數(承租)', '房屋租金(元/月)', '房屋預計租期',
   '需求房型', '樓層需求', '屋齡需求', '車位需求', '房屋其他需求',
-  '目標區域', '進駐時間', '客戶急迫程度', '是否已看過其他物件', '是否有競爭仲介接觸', '其他需求／備註', '詢問的物件', '處理結果', '紀錄類型'];
+  '目標區域', '進駐時間', '客戶急迫程度', '是否已看過其他物件', '是否有競爭仲介接觸', '其他需求／備註', '詢問的物件', '處理結果', '紀錄類型', '需求房屋種類'];
 var DATA_KEYS_ = ['_ts', 'business', 'fillDate', 'source', 'identity', 'clientName', 'industry',
   'contactPerson', 'contactPhone', 'lineId', 'email', 'propertyTypes', 'demandType',
   'factoryAreaBuy', 'factoryPriceBuy', 'factoryAreaRent', 'factoryRent', 'factoryRentTerm',
@@ -1711,7 +1739,7 @@ var DATA_KEYS_ = ['_ts', 'business', 'fillDate', 'source', 'identity', 'clientNa
   'landShape', 'landRoadWidth', 'landUse', 'landZoning', 'landOther',
   'houseAreaBuy', 'housePriceBuy', 'houseAreaRent', 'houseRent', 'houseRentTerm',
   'houseLayout', 'houseFloor', 'houseAge', 'houseParking', 'houseOther',
-  'region', 'moveInTime', 'urgency', 'seenOthers', 'competitor', 'finalNote', 'inquiryItem', 'callResult', 'recordType'];
+  'region', 'moveInTime', 'urgency', 'seenOthers', 'competitor', 'finalNote', 'inquiryItem', 'callResult', 'recordType', 'houseKind'];
 function keyLabel_(k) { var i = DATA_KEYS_.indexOf(k); return i === -1 ? k : FIELD_LABELS_[i]; }
 
 var editAuth_ = null;      // { name, code }
@@ -1922,6 +1950,7 @@ function fillNeedsForm_(d) {
   checkListOrOther_('propertyTypeCheckbox', null, d.propertyTypes);
   setSelectOrOther_('demandTypeSelect', null, d.demandType);
   checkListOrOther_('landKindCheckbox', 'landUseOtherInput', d.landUse);
+  checkListOrOther_('houseKindCheckbox', 'houseKindOtherInput', d.houseKind);
   checkListOrOther_('industryCheckbox', 'industryOtherInput', d.industry);
   [['factoryCrane', 'factoryCrane'], ['factoryDock', 'factoryDock'], ['factorySewage', 'factorySewage'], ['landShape', 'landShape'],
    ['houseParking', 'houseParking'], ['moveInTimeSelect', 'moveInTime'], ['urgencySelect', 'urgency'],
@@ -2179,6 +2208,42 @@ RuiheFormUI.init({
       box.__last = inp.value;
     }, 700);
   });
+  // 土地的分區選項依「土地類型」分組（跟物件一樣）：沒勾或勾「其他」就全部列，勾了工業地／農地／建地就只列那幾組
+  (function() {
+    var box = document.querySelector('.zone-checks[data-for=landZoning]'), inp = document.getElementById('landZoning');
+    if (!box) return;
+    var G = {
+      '都計': { '工業地': ['都計-甲種工業區', '都計-乙種工業區', '都計-特種工業區', '都計-零星工業區'],
+        '建地': ['都計-住宅區', '都計-第一種住宅區', '都計-第二種住宅區', '都計-第三種住宅區', '都計-第四種住宅區', '都計-第五種住宅區', '都計-商業區', '都計-第一種商業區', '都計-第二種商業區', '都計-第三種商業區'],
+        '農地': ['都計-農業區', '都計-保護區'], '_其他': ['都計-道路用地'] },
+      '非都': { '工業地': ['非都-工業區丁種建築用地', '非都-一般農業區丁種建築用地', '非都-特定農業區丁種建築用地', '非都-鄉村區丁種建築用地', '非都-山坡地保育區丁種建築用地'],
+        '建地': ['非都-鄉村區甲種建築用地', '非都-鄉村區乙種建築用地', '非都-一般農業區甲種建築用地', '非都-特定農業區甲種建築用地', '非都-山坡地保育區丙種建築用地'],
+        '農地': ['非都-一般農業區農牧用地', '非都-特定農業區農牧用地', '非都-山坡地保育區農牧用地', '非都-山坡地保育區林業用地', '非都-一般農業區養殖用地'], '_其他': [] }
+    };
+    var ALL = {}; Object.keys(G).forEach(function(pl) { Object.keys(G[pl]).forEach(function(k) { G[pl][k].forEach(function(z) { ALL[z] = 1; }); }); });
+    function wanted() {
+      var ks = [].map.call(document.querySelectorAll('.landKindCheckbox:checked'), function(c) { return c.value; });
+      var main = ks.filter(function(k) { return k !== '其他'; });
+      return (!main.length || ks.indexOf('其他') !== -1) ? null : main;
+    }
+    function render(user) {
+      var ks = wanted(), out = [];
+      ['都計', '非都'].forEach(function(pl) {
+        var keys = ks ? ks : Object.keys(G[pl]);
+        keys.forEach(function(k) { (G[pl][k] || []).forEach(function(z) { if (out.indexOf(z) === -1) out.push(z); }); });
+        if (!ks) (G[pl]['_其他'] || []).forEach(function(z) { if (out.indexOf(z) === -1) out.push(z); });
+      });
+      if (user) {   // 使用者改了土地類型：不在新清單裡的分區勾選拿掉（自己填的文字保留）
+        var keep = inp.value.split(/[、,，]/).map(function(x) { return x.trim(); }).filter(function(v) { return v && (out.indexOf(v) !== -1 || !ALL[v]); });
+        inp.value = keep.join('、'); inp.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      box.innerHTML = out.map(function(z) { return '<label><input type="checkbox" value="' + z + '"> ' + z + '</label>'; }).join('') +
+        '<label><input type="checkbox" value="其他" class="zoneOther"> 其他</label><input type="text" class="zoneOtherText" placeholder="請填寫" style="display:none;max-width:260px;">';
+      box.__last = '\u0000';   // 讓下面的同步把 inp 的內容重新勾回去
+    }
+    render(false);
+    [].forEach.call(document.querySelectorAll('.landKindCheckbox'), function(cb) { cb.addEventListener('change', function(e) { render(!!e.isTrusted); }); });
+  })();
   // 需求類型：修改舊客需帶入時，把單選對回去
   setInterval(function() { var v = sel.value; [].forEach.call(document.querySelectorAll('input[name=demandTypeR]'), function(r) { if (r.checked !== (r.value === v)) r.checked = r.value === v; }); }, 700);
 })();
