@@ -229,20 +229,26 @@
     /* 115/12/16：說明裡的網址和「※」重點行要一眼看到 */
     .hint a.hint-link, .hint a[target="_blank"] { display: inline-block; margin: 2px 0 2px; padding: 1px 8px; border-radius: 8px; background: var(--brand-soft); border: 1px solid #9DB5A5; color: var(--brand-dark); font-weight: 700; font-size: 13.5px; text-decoration: underline; text-underline-offset: 2px; line-height: 1.5; }
     .hint a.hint-link:hover, .hint a[target="_blank"]:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
-    /* 從住商清單選（學校、醫院、公園綠地） */
-    .hbp-btn { margin-top: 6px; padding: 5px 12px; border: 1px solid var(--brand); background: #fff; color: var(--brand); border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    /* 從住商清單選（學校、醫院、公園綠地）：標題旁小按鈕＋跳出視窗 */
+    .hbp-btn { margin-left: 8px; padding: 1px 9px; border: 1px solid var(--brand); background: #fff; color: var(--brand); border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; vertical-align: 1px; }
     .hbp-btn:hover { background: var(--brand-soft); }
-    .hbp-panel { margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 10px 12px; }
-    .hbp-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
-    .hbp-top select, .hbp-top input { width: auto; min-width: 0; padding: 5px 8px; font-size: 13px; }
-    .hbp-list { max-height: 260px; overflow: auto; }
-    .hbp-grp { font-size: 12.5px; font-weight: 700; color: var(--muted); margin: 8px 0 4px; }
+    .hbp-overlay { position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,.38); align-items: center; justify-content: center; padding: 16px; }
+    .hbp-dialog { background: #fff; border-radius: 14px; width: min(640px, 100%); max-height: 86vh; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+    .hbp-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 8px; font-size: 15px; color: var(--brand-dark); }
+    .hbp-x { border: 0; background: none; font-size: 18px; cursor: pointer; color: var(--muted); }
+    .hbp-body { padding: 0 18px; overflow: auto; flex: 1; min-height: 120px; }
+    .hbp-top { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+    .hbp-top select, .hbp-top input { width: auto; flex: 1 1 120px; min-width: 0; padding: 7px 10px; font-size: 14px; }
+    .hbp-grp { font-size: 13px; font-weight: 700; color: var(--muted); margin: 12px 0 6px; }
     .hbp-grp.near { color: #b25b00; }
-    .hbp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .hbp-chip { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fbfaf6; font-size: 13px; cursor: pointer; }
+    .hbp-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .hbp-chip { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fbfaf6; font-size: 14px; cursor: pointer; }
     .hbp-chip:hover { border-color: var(--brand); }
     .hbp-chip.on { background: var(--brand); color: #fff; border-color: var(--brand); }
-    .hbp-empty { font-size: 13px; color: var(--muted); padding: 6px 0; }
+    .hbp-empty { font-size: 14px; color: var(--muted); padding: 12px 0; }
+    .hbp-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 18px 14px; border-top: 1px solid var(--line); margin-top: 8px; }
+    .hbp-sel { font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hbp-done { padding: 8px 22px; border: 0; border-radius: 10px; background: var(--brand-dark); color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; flex: none; }
     .hint .hint-strong { display: inline-block; margin-top: 2px; margin-right: 6px; font-size: 14.5px; font-weight: 800; color: var(--ink); }
     .hint.warn-hint { color: var(--danger); font-weight: 700; }
     .sub-form { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; background: #fbfaf6; font-size: 13.5px; }
@@ -1300,11 +1306,19 @@ function autoFillOralDates_() {
 // pre-line 這個 CSS 屬性會讓純文字裡的換行符號照樣顯示成換行）。
 function linkify(text) {
   var escaped = String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  // 115/12/16：網址做成醒目的按鈕樣式；「※」開頭的那一行（例如細部計畫查詢）加粗放大
-  // 115/12/16：「※說明」下一行的網址接在同一行，省一行高度
-  escaped = escaped.replace(/^(※[^\n]*)\n(?=https?:)/gm, '$1 ');
-  return escaped.replace(/(https?:\/\/[^\s<]+)/g, '<a class="hint-link" href="$1" target="_blank" rel="noopener">🔗 $1</a>')
-    .replace(/^(※[^\n]*)$/gm, '<span class="hint-strong">$1</span>');
+  // 115/12/16：網址做成醒目的按鈕樣式；「※」開頭的那一行（例如細部計畫查詢）加粗放大。
+  // 「※標題」底下只有一個網址時，網址接在標題同一行（省空間）；底下有好幾個網址就各佔一行。
+  var lines = escaped.split('\n'), isUrl = function(l) { return /^https?:\/\//.test(l || ''); }, out = [];
+  for (var i = 0; i < lines.length; i++) {
+    var l = lines[i];
+    if (l.indexOf('※') === 0) {
+      var t = '<span class="hint-strong">' + l + '</span>';
+      if (isUrl(lines[i + 1]) && !isUrl(lines[i + 2])) { t += ' ' + lines[i + 1]; i++; }
+      l = t;
+    }
+    out.push(l);
+  }
+  return out.join('\n').replace(/(https?:\/\/[^\s<]+)/g, function(m, u) { return '<a class="hint-link" href="' + u + '" target="_blank" rel="noopener">🔗 ' + u.replace(/^https?:\/\//, '') + '</a>'; });
 }
 // 「一、基本資料」「二、委託內容」是固定寫死在 HTML 裡的共用欄位（不是從
 // FIELD_CONFIG 動態產生的），這幾個必填的標題要另外列在這裡，送出前檢查用。
@@ -1526,7 +1540,7 @@ var FIELD_CONFIG = {
     { label: '租期', type: 'price', group: 'rentOnly', hint: '填最短租期或約定租期，選單位' },
     { label: '使用狀態', type: 'select-other', required: true, options: ['空置','自用','出租'] },
     { label: '使用狀態補充說明(廠房)', type: 'textarea', hint: '如果上面選擇出租或其他狀況，請補充說明，如：出租中 租金10萬/月 租期115年10月12日到期' },
-    { label: '都市或非都市計畫', type: 'select', required: true, options: ['都市計畫','非都市計畫'], controlsGroup: 'urbanPlan', showWhen: '都市計畫', isPlanTypeSelect: true, hint: '※國土測繪雲\nhttps://maps.nlsc.gov.tw/T09/mapshow.action\n※土地使用分區查詢\nhttps://pip.moi.gov.tw/Publicize/Info/Z2060' },
+    { wide: true, label: '都市或非都市計畫', type: 'select', required: true, options: ['都市計畫','非都市計畫'], controlsGroup: 'urbanPlan', showWhen: '都市計畫', isPlanTypeSelect: true, hint: '※國土測繪雲\nhttps://maps.nlsc.gov.tw/T09/mapshow.action\n※土地使用分區查詢\nhttps://pip.moi.gov.tw/Publicize/Info/Z2060' },
     { label: '使用分區', type: 'checkbox-other-conditional', required: true,
       hint: '1.都市計畫請依據土地實際都市計畫分區填寫\n2.非都市計畫請填寫使用分區+用地類別\n有其他分區可以另外填寫\n★請記得申調使用分區證明!!',
       optionsByPlan: {
@@ -1604,7 +1618,7 @@ var FIELD_CONFIG = {
     { label: '租期', type: 'price', group: 'rentOnly', hint: '填最短租期或約定租期，選單位' },
     { label: '使用狀態', type: 'select-other', required: true, options: ['空置','自用','出租'] },
     { label: '使用狀態補充說明(土地)', type: 'textarea', hint: '如果上面選擇出租或其他狀況，請補充說明，如：出租中 租金10萬/月 租期115年10月12日到期' },
-    { label: '都市或非都市計畫', type: 'select', required: true, options: ['都市計畫','非都市計畫'], controlsGroup: 'urbanPlan', showWhen: '都市計畫', isPlanTypeSelect: true, hint: '※國土測繪雲\nhttps://maps.nlsc.gov.tw/T09/mapshow.action\n※土地使用分區查詢\nhttps://pip.moi.gov.tw/Publicize/Info/Z2060' },
+    { wide: true, label: '都市或非都市計畫', type: 'select', required: true, options: ['都市計畫','非都市計畫'], controlsGroup: 'urbanPlan', showWhen: '都市計畫', isPlanTypeSelect: true, hint: '※國土測繪雲\nhttps://maps.nlsc.gov.tw/T09/mapshow.action\n※土地使用分區查詢\nhttps://pip.moi.gov.tw/Publicize/Info/Z2060' },
     { label: '使用分區', type: 'checkbox-other-conditional', required: true,
       hint: '1.都市計畫請依據土地實際都市計畫分區填寫\n2.非都市計畫請填寫使用分區+用地類別\n有其他分區可以另外填寫\n★請記得申調使用分區證明!!',
       optionsByPlan: LAND_ZONES_BY_PLAN_ },
@@ -1653,7 +1667,7 @@ var FIELD_CONFIG = {
     { label: '租期', type: 'price', group: 'rentOnly', hint: '填最短租期或約定租期，選單位' },
     { label: '使用狀態', type: 'select-other', required: true, options: ['空置','自用','出租','興建中'] },
     { label: '使用狀態補充說明(房屋)', type: 'textarea', hint: '如果上面選擇出租或其他狀況，請補充說明，如：出租中 租金10萬/月 租期115年10月12日到期' },
-    { label: '都市或非都市計畫', type: 'select', required: true, options: ['都市計畫','非都市計畫'], controlsGroup: 'urbanPlan', showWhen: '都市計畫', isPlanTypeSelect: true, hint: '※國土測繪雲\nhttps://maps.nlsc.gov.tw/T09/mapshow.action\n※土地使用分區查詢\nhttps://pip.moi.gov.tw/Publicize/Info/Z2060' },
+    { wide: true, label: '都市或非都市計畫', type: 'select', required: true, options: ['都市計畫','非都市計畫'], controlsGroup: 'urbanPlan', showWhen: '都市計畫', isPlanTypeSelect: true, hint: '※國土測繪雲\nhttps://maps.nlsc.gov.tw/T09/mapshow.action\n※土地使用分區查詢\nhttps://pip.moi.gov.tw/Publicize/Info/Z2060' },
     { label: '使用分區', type: 'checkbox-other-conditional', required: true,
       hint: '1.都市計畫請依據土地實際都市計畫分區填寫\n2.非都市計畫請填寫使用分區+用地類別\n有其他分區可以另外填寫\n★請記得申調使用分區證明!!',
       optionsByPlan: {
@@ -2486,69 +2500,83 @@ function hbpGuess_() {   // 從案件坐落（沒有的話從第一筆地號的�
   });
   return best;
 }
-function attachHbPicker_(input, wrap, label) {
-  var kind = HBP_KIND_[label];
-  var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'hbp-btn';
-  btn.textContent = '📋 從清單選（本區＋鄰近區）';
-  var panel = document.createElement('div'); panel.className = 'hbp-panel'; panel.style.display = 'none';
-  wrap.appendChild(btn); wrap.appendChild(panel);
-  var county = '', town = '';
-  function render() {
-    var D = window.HB_PICK, items = hbpItems_(kind);
-    var counties = {}, towns = {};
-    D.S.forEach(function(x) { counties[x[0]] = 1; });
-    Object.keys(D.A).forEach(function(k) { var p = k.split('|'); counties[p[0]] = 1; (towns[p[0]] = towns[p[0]] || {})[p[1]] = 1; });
-    var q = (panel.querySelector('.hbp-q') || {}).value || '';
-    panel.innerHTML = '';
-    var top = document.createElement('div'); top.className = 'hbp-top';
-    var cs = document.createElement('select'); cs.innerHTML = '<option value="">縣市</option>' + Object.keys(counties).map(function(c) { return '<option' + (c === county ? ' selected' : '') + '>' + c + '</option>'; }).join('');
-    var ts = document.createElement('select'); ts.innerHTML = '<option value="">區</option>' + Object.keys(towns[county] || {}).map(function(c) { return '<option' + (c === town ? ' selected' : '') + '>' + c + '</option>'; }).join('');
-    var qi = document.createElement('input'); qi.type = 'text'; qi.className = 'hbp-q'; qi.placeholder = '搜尋名稱'; qi.value = q;
-    var cl = document.createElement('button'); cl.type = 'button'; cl.className = 'hbp-btn'; cl.style.marginTop = '0'; cl.textContent = '收起來';
-    cs.onchange = function() { county = cs.value; town = ''; render(); };
-    ts.onchange = function() { town = ts.value; render(); };
-    qi.oninput = function() { var pos = qi.selectionStart; render(); var n = panel.querySelector('.hbp-q'); n.focus(); n.setSelectionRange(pos, pos); };
-    cl.onclick = function() { panel.style.display = 'none'; };
-    top.appendChild(cs); top.appendChild(ts); top.appendChild(qi); top.appendChild(cl);
-    panel.appendChild(top);
-    var list = document.createElement('div'); list.className = 'hbp-list'; panel.appendChild(list);
-    if (!county || !town) { list.innerHTML = '<div class="hbp-empty">請先選縣市和區（案件坐落填好會自動帶入）。</div>'; return; }
-    var picked = hbpSplit_(input.value);
-    var groups = [[town, false]].concat((D.A[county + '|' + town] || []).map(function(k) { var p = k.split('|'); return [p[1], true, p[0]]; }));
-    var any = false;
-    groups.forEach(function(g) {
-      var c = g[2] || county;
-      var names = items.filter(function(x) { return x[0] === c && x[1] === g[0] && (!q || x[2].indexOf(q) !== -1); }).map(function(x) { return x[2]; });
-      if (!names.length) return;
-      any = true;
-      var h = document.createElement('div'); h.className = 'hbp-grp' + (g[1] ? ' near' : '');
-      h.textContent = g[1] ? ('鄰近：' + (g[2] && g[2] !== county ? g[2] : '') + g[0]) : ('本區：' + g[0]);
-      var box = document.createElement('div'); box.className = 'hbp-chips';
-      names.forEach(function(n) {
-        var ch = document.createElement('span'); ch.className = 'hbp-chip' + (picked.indexOf(n) !== -1 ? ' on' : ''); ch.textContent = n;
-        ch.onclick = function() {
-          var cur = hbpSplit_(input.value), i = cur.indexOf(n);
-          if (i === -1) cur.push(n); else cur.splice(i, 1);
-          input.value = cur.join('、');
-          input.dispatchEvent(new Event('input', { bubbles: true }));
-          ch.classList.toggle('on');
-        };
-        box.appendChild(ch);
-      });
-      list.appendChild(h); list.appendChild(box);
+var hbpState_ = { input: null, kind: '', label: '', county: '', town: '' }, hbpModal_ = null;
+function hbpEnsureModal_() {
+  if (hbpModal_) return hbpModal_;
+  var ov = document.createElement('div'); ov.className = 'hbp-overlay'; ov.style.display = 'none';
+  ov.innerHTML = '<div class="hbp-dialog" role="dialog" aria-modal="true"><div class="hbp-head"><b class="hbp-title"></b><button type="button" class="hbp-x" aria-label="關閉">✕</button></div><div class="hbp-body"></div><div class="hbp-foot"><span class="hbp-sel"></span><button type="button" class="hbp-done">完成</button></div></div>';
+  document.body.appendChild(ov);
+  var close = function() { ov.style.display = 'none'; };
+  ov.addEventListener('mousedown', function(e) { if (e.target === ov) close(); });
+  ov.querySelector('.hbp-x').onclick = close; ov.querySelector('.hbp-done').onclick = close;
+  document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && ov.style.display !== 'none') close(); });
+  hbpModal_ = ov; return ov;
+}
+function hbpRender_() {
+  var ov = hbpEnsureModal_(), st = hbpState_, D = window.HB_PICK, items = hbpItems_(st.kind), input = st.input;
+  var body = ov.querySelector('.hbp-body');
+  var q = (body.querySelector('.hbp-q') || {}).value || '';
+  var counties = {}, towns = {};
+  D.S.forEach(function(x) { counties[x[0]] = 1; });
+  Object.keys(D.A).forEach(function(k) { var p = k.split('|'); counties[p[0]] = 1; (towns[p[0]] = towns[p[0]] || {})[p[1]] = 1; });
+  body.innerHTML = '';
+  var top = document.createElement('div'); top.className = 'hbp-top';
+  var cs = document.createElement('select'); cs.innerHTML = '<option value="">縣市</option>' + Object.keys(counties).map(function(c) { return '<option' + (c === st.county ? ' selected' : '') + '>' + c + '</option>'; }).join('');
+  var ts = document.createElement('select'); ts.innerHTML = '<option value="">區</option>' + Object.keys(towns[st.county] || {}).map(function(c) { return '<option' + (c === st.town ? ' selected' : '') + '>' + c + '</option>'; }).join('');
+  var qi = document.createElement('input'); qi.type = 'text'; qi.className = 'hbp-q'; qi.placeholder = '搜尋名稱'; qi.value = q;
+  cs.onchange = function() { st.county = cs.value; st.town = ''; hbpRender_(); };
+  ts.onchange = function() { st.town = ts.value; hbpRender_(); };
+  qi.oninput = function() { var pos = qi.selectionStart; hbpRender_(); var n = body.querySelector('.hbp-q'); n.focus(); n.setSelectionRange(pos, pos); };
+  top.appendChild(cs); top.appendChild(ts); top.appendChild(qi); body.appendChild(top);
+  var list = document.createElement('div'); list.className = 'hbp-list'; body.appendChild(list);
+  var showSel = function() { ov.querySelector('.hbp-sel').textContent = input.value ? ('已選：' + input.value) : '還沒選'; };
+  showSel();
+  if (!st.county || !st.town) { list.innerHTML = '<div class="hbp-empty">請先選縣市和區（案件坐落填好會自動帶入）。</div>'; return; }
+  var picked = hbpSplit_(input.value);
+  var groups = [[st.town, false]].concat((D.A[st.county + '|' + st.town] || []).map(function(k) { var p = k.split('|'); return [p[1], true, p[0]]; }));
+  var any = false;
+  groups.forEach(function(g) {
+    var c = g[2] || st.county;
+    var names = items.filter(function(x) { return x[0] === c && x[1] === g[0] && (!q || x[2].indexOf(q) !== -1); }).map(function(x) { return x[2]; });
+    if (!names.length) return;
+    any = true;
+    var h = document.createElement('div'); h.className = 'hbp-grp' + (g[1] ? ' near' : '');
+    h.textContent = g[1] ? ('鄰近：' + (g[2] && g[2] !== st.county ? g[2] : '') + g[0]) : ('本區：' + g[0]);
+    var box = document.createElement('div'); box.className = 'hbp-chips';
+    names.forEach(function(n) {
+      var ch = document.createElement('span'); ch.className = 'hbp-chip' + (picked.indexOf(n) !== -1 ? ' on' : ''); ch.textContent = n;
+      ch.onclick = function() {
+        var cur = hbpSplit_(input.value), i = cur.indexOf(n);
+        if (i === -1) cur.push(n); else cur.splice(i, 1);
+        input.value = cur.join('、');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        ch.classList.toggle('on'); showSel();
+      };
+      box.appendChild(ch);
     });
-    if (!any) list.innerHTML = '<div class="hbp-empty">這個範圍在住商清單裡沒有資料，可以直接在上面的格子手填。</div>';
-  }
-  btn.onclick = function() {
-    if (panel.style.display !== 'none') { panel.style.display = 'none'; return; }
-    btn.textContent = '載入清單中…';
+    list.appendChild(h); list.appendChild(box);
+  });
+  if (!any) list.innerHTML = '<div class="hbp-empty">這個範圍在住商清單裡沒有資料，可以直接在格子裡手填。</div>';
+}
+function attachHbPicker_(input, wrap, label) {
+  // 標題旁邊一個小按鈕；點了跳出視窗選，不佔欄位空間
+  var kind = HBP_KIND_[label];
+  var lab = wrap.querySelector('label');
+  var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'hbp-btn';
+  btn.textContent = '📋 從清單選';
+  btn.onclick = function(e) {
+    e.preventDefault(); e.stopPropagation();
+    btn.textContent = '載入中…';
     hbpLoad_(function(x, err) {
-      btn.textContent = '📋 從清單選（本區＋鄰近區）';
+      btn.textContent = '📋 從清單選';
       if (err) { alert('清單載入失敗，請稍後再試，或直接手填'); return; }
-      var g = hbpGuess_(); if (g) { county = g[0]; town = g[1]; }
-      panel.style.display = 'block'; render();
+      var st = hbpState_; st.input = input; st.kind = kind; st.label = label;
+      var g = hbpGuess_(); if (g) { st.county = g[0]; st.town = g[1]; }
+      var ov = hbpEnsureModal_(); ov.querySelector('.hbp-title').textContent = '選' + label + '（本區＋鄰近區，可多選）';
+      ov.querySelector('.hbp-body').innerHTML = ''; ov.style.display = 'flex'; hbpRender_();
     });
   };
+  lab.appendChild(btn);
 }
 
 function renderTypeFields(typeTab) {
