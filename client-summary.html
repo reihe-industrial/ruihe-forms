@@ -311,6 +311,10 @@
               <span class="flabel">負責業務</span>
               <div class="chips" id="mineChips" role="group" aria-label="負責業務"></div>
             </div>
+            <div>
+              <span class="flabel">追蹤狀態</span>
+              <div class="chips" id="closedChips" role="group" aria-label="追蹤狀態"></div>
+            </div>
             <div class="span2">
               <span class="flabel">區域</span>
               <div class="row-sel">
@@ -640,6 +644,7 @@ function buildItems() {
   items = data.rows.map(function(row, i) {
     var it = {
       row: row, order: i, key: cell(row, '_key'),
+      closed: String(cell(row, '_closed')) === '1',
       types: splitList(cell(row, '物件類型')),
       demand: String(cell(row, '需求類型')).trim(),
       agents: splitList(cell(row, '負責業務')),
@@ -677,7 +682,7 @@ function demandLines(it) {
 }
 
 // ---------------- 篩選 ----------------
-function emptyFilters() { return { type: '', rs: '', mine: '', county: '', town: '', keyword: '', area: '', price: '', rent: '' }; }
+function emptyFilters() { return { type: '', rs: '', mine: '', closed: '', county: '', town: '', keyword: '', area: '', price: '', rent: '' }; }
 function renderChips(boxId, values, current, key) {
   var html = values.map(function(v) {
     return '<button type="button" data-v="' + esc(v[0]) + '" aria-pressed="' + (current === v[0]) + '">' + esc(v[1]) + '</button>';
@@ -696,6 +701,7 @@ function buildFilterOptions() {
   renderChips('typeChips', [['', '全部']].concat(TYPE_ORDER.map(function(t) { return [t, t]; })), filters.type, 'type');
   renderChips('rsChips', [['', '全部'], ['買', '買'], ['租', '租']], filters.rs, 'rs');
   renderChips('mineChips', [['', '全公司'], ['mine', '只看我的']], filters.mine, 'mine');
+  renderChips('closedChips', [['', '追蹤中'], ['closed', '已結案'], ['all', '全部']], filters.closed, 'closed');
   var counts = {};
   items.forEach(function(it) { it.regions.forEach(function(r) { counts[r.county] = (counts[r.county] || 0) + 1; }); });
   var counties = Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a] || a.localeCompare(b, 'zh-Hant'); });
@@ -750,6 +756,7 @@ function filtered() {
     if (filters.rs === '買' && !wantsBuy(it)) return false;
     if (filters.rs === '租' && !wantsRent(it)) return false;
     if (filters.mine && auth && it.agents.indexOf(auth.name) === -1) return false;
+    if (filters.closed === 'closed' ? !it.closed : (filters.closed !== 'all' && it.closed)) return false;
     if (filters.county && !it.regions.some(function(r) {
       return r.county === filters.county && (!filters.town || !r.town || r.town === filters.town);
     })) return false;
@@ -763,7 +770,7 @@ function filtered() {
 }
 function activeFilterCount() {
   var n = 0;
-  ['type', 'rs', 'mine', 'county', 'area', 'price', 'rent'].forEach(function(k) { if (filters[k]) n++; });
+  ['type', 'rs', 'mine', 'closed', 'county', 'area', 'price', 'rent'].forEach(function(k) { if (filters[k]) n++; });
   if (filters.keyword.trim()) n++;
   return n;
 }
