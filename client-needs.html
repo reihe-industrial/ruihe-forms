@@ -381,7 +381,8 @@
         <div class="track-form">
           <div class="field"><label class="required" for="trackDate">日期</label><input type="date" id="trackDate"></div>
           <div class="field"><label class="required" for="trackMethod">方式</label>
-            <select id="trackMethod"><option value="">請選擇</option><option>電話</option><option>LINE</option><option>見面</option><option>帶看</option><option>其他</option><option value="結案">結案（不再提醒）</option></select></div>
+            <select id="trackMethod"><option value="">請選擇</option><option>電話</option><option>LINE</option><option>見面</option><option>帶看</option><option>其他</option><option value="結案">結案（不再提醒）</option></select>
+            <div class="hint" id="trackMethodHint" style="margin-top:4px;font-size:12.5px;color:#5D6B62;">客戶成交、不找了或聯絡不上，方式選「結案」，內容寫原因。客需不用刪除，刪除會整筆消失。</div></div>
           <div class="field wide" id="trackListingField" style="display:none;"><label for="trackListing">帶看物件</label><input type="text" id="trackListing" placeholder="案名，多個用頓號「、」分開"></div>
           <div class="field wide"><label class="required" for="trackContent">內容</label><textarea id="trackContent" placeholder="例：客戶看過後覺得路太小，想找臨 12 米路的"></textarea></div>
           <div class="field"><label for="trackNext">下次聯絡日</label><input type="date" id="trackNext"></div>

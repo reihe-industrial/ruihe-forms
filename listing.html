@@ -5592,8 +5592,8 @@ function editDelBtn_(kind, key, label, typeTab) {
 function editDelAsk_(kind, key, label, typeTab) {
   var sec = editIsSec_();
   var dlg = RuiheMatch.showModal((sec ? '刪除' : '申請刪除') + kind + '「' + label + '」',
-    (sec ? '<p style="margin:0 0 8px;">刪除後所有地方都會移除（資料會先備份）。' + (kind === '物件' ? '只是不賣了請改「案件狀態」為已下架，不要刪除。' : '') + '</p>'
-         : '<p style="margin:0 0 8px;">送出後由秘書或管理員看過、同意才會刪除。' + (kind === '物件' ? '只是不賣了請改「案件狀態」為已下架，不要刪除。' : '') + '</p>') +
+    (sec ? '<p style="margin:0 0 8px;">刪除後所有地方都會移除（資料會先備份）。' + (kind === '物件' ? '只是不賣了請改「案件狀態」為已下架，不要刪除。' : (kind === '客需' ? '客戶成交、不找了或聯絡不上，請到「修改／追蹤」新增一筆追蹤紀錄，方式選「結案」，不要刪除。' : '')) + '</p>'
+         : '<p style="margin:0 0 8px;">送出後由秘書或管理員看過、同意才會刪除。' + (kind === '物件' ? '只是不賣了請改「案件狀態」為已下架，不要刪除。' : (kind === '客需' ? '客戶成交、不找了或聯絡不上，請到「修改／追蹤」新增一筆追蹤紀錄，方式選「結案」，不要刪除。' : '')) + '</p>') +
     '<label class="required">刪除原因</label><input type="text" id="delReason" maxlength="200" placeholder="例：重複輸入、類型填錯">' +
     '<div class="msg" id="delMsg" style="margin-top:8px;"></div>' +
     '<div style="display:flex;gap:8px;margin-top:10px;"><button type="button" class="edit-btn" id="delGo" style="flex:1;background:#B3261E;">' + (sec ? '刪除' : '送出申請') + '</button><button type="button" class="edit-btn secondary" id="delNo">取消</button></div>');
