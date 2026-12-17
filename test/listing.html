@@ -2699,7 +2699,26 @@ function hbpFillNearby_(btn) {   // 按「依位置帶入」才找：用座標�
 // ===== 自動產生特色說明（115/12/17）：只用表單裡已填的欄位組文字，沒填的不寫；產生後可以自己改 =====
 function genFeature_() {
   var t = currentType, fv;
-  try { fv = collectFormValues_([]).fieldValues || {}; } catch (e) { fv = {}; }
+  fv = {};
+  // 自己直接讀畫面上的欄位（不借用送出用的整理函式，避免修改頁載入資料後出錯就整個讀不到）
+  document.querySelectorAll('#listingForm [data-label]').forEach(function(el) {
+    var l = el.getAttribute('data-label'), v = el.value;
+    if (el.tagName === 'SELECT' && el.parentElement) {
+      var oi = el.parentElement.querySelector('.other-input');
+      if (oi && oi.style.display !== 'none') { var d = oi.value.trim(); v = (v === '其他') ? d : (d ? v + '(' + d + ')' : v); }
+    }
+    fv[l] = v == null ? '' : String(v);
+  });
+  document.querySelectorAll('#listingForm [data-checkbox-label]').forEach(function(grp) {
+    var l = grp.getAttribute('data-checkbox-label');
+    var c = Array.prototype.slice.call(grp.querySelectorAll('input[type="checkbox"]:checked')).map(function(cb) { return cb.value; });
+    var oi = c.indexOf('其他');
+    if (oi !== -1) { var ot = grp.parentElement && grp.parentElement.querySelector('.other-input'); var tx = ot ? ot.value.trim() : ''; if (tx) c[oi] = tx; else c.splice(oi, 1); }
+    fv[l] = c.join('、');
+  });
+  document.querySelectorAll('#listingForm [data-multi-label]').forEach(function(grp) {
+    fv[grp.getAttribute('data-multi-label')] = Array.prototype.slice.call(grp.querySelectorAll('.multi-text-input')).map(function(i) { return i.value.trim(); }).filter(Boolean).join('、');
+  });
   var g = function(l) { var v = fv[l] != null ? fv[l] : fv[l + '(' + t + ')']; return (v == null ? '' : String(v)).trim(); };
   var clean = function(v) { return /^(待查|無|-|—)$/.test(v) ? '' : v; };
   var num = function(v) { var m = String(v || '').replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; };
