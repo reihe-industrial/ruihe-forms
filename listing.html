@@ -2720,54 +2720,54 @@ function genFeature_() {
     fv[grp.getAttribute('data-multi-label')] = Array.prototype.slice.call(grp.querySelectorAll('.multi-text-input')).map(function(i) { return i.value.trim(); }).filter(Boolean).join('、');
   });
   var g = function(l) { var v = fv[l] != null ? fv[l] : fv[l + '(' + t + ')']; return (v == null ? '' : String(v)).trim(); };
-  var clean = function(v) { return /^(待查|無|-|—)$/.test(v) ? '' : v; };
+  var clean = function(v) { v = String(v || '').trim(); return /^(待查|無|-|—|0)$/.test(v) ? '' : v; };
   var num = function(v) { var m = String(v || '').replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; };
-  var ping = function(m2) { return Math.round(m2 * 0.3025 * 100) / 100; };
-  var fmt = function(n) { return n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
-  var withUnit = function(v, u) { v = clean(v); if (!v) return ''; return /^[\d.,]+$/.test(v) ? v + u : v; };
-  var parts = [];
-  var loc = g('案件坐落');
-  var kind = t === '土地' ? (g('土地類型') || '土地') : (t === '廠房' ? (g('建物類別') || '廠房') : (g('建物類別') || '房屋'));
-  kind = kind.replace(/[、,，]/g, '、');
-  parts.push((loc ? loc : '') + kind + (t === '房屋' && g('房屋類別') ? '（' + g('房屋類別') + '）' : '') + '，');
-  var area = [];
-  var la = num(g('土地面積(m²)')); if (isFinite(la) && la > 0) area.push('土地約 ' + fmt(ping(la)) + ' 坪（' + fmt(la) + ' ㎡）');
-  var ba = num(g('主建物面積(m²)')); if (isFinite(ba) && ba > 0) area.push('主建物約 ' + fmt(ping(ba)) + ' 坪');
-  var xa = num(g('附屬建物面積(m²)')); if (isFinite(xa) && xa > 0) area.push('附屬建物約 ' + fmt(ping(xa)) + ' 坪');
-  if (g('產權範圍') === '持分' && g('持分比例')) area.unshift('持分 ' + g('持分比例'));
-  if (area.length) parts.push(area.join('、') + '。');
-  else parts[0] = parts[0].replace(/，$/, '。');
-  var zone = [clean(g('都市或非都市計畫')), clean(g('使用分區')), clean(g('國土功能分區'))].filter(Boolean).join('，');
-  if (zone) parts.push('使用分區：' + zone + '。');
-  var road = withUnit(g('面臨路寬'), ' 米'), wid = withUnit(g('基地面寬'), ' 米'), dep = withUnit(g('基地深度'), ' 米');
-  var rd = []; if (road) rd.push('面臨路寬約 ' + road); if (wid) rd.push('面寬約 ' + wid); if (dep) rd.push('深度約 ' + dep);
-  if (rd.length) parts.push(rd.join('、') + '。');
-  var rate = []; var zeroOff = function(v) { return /^0+(\.0+)?%?$/.test(v) ? '' : v; };
-  var br = zeroOff(clean(g('建蔽率'))), fr = zeroOff(clean(g('容積率')));
-  if (br) rate.push('建蔽率 ' + withUnit(br, '%')); if (fr) rate.push('容積率 ' + withUnit(fr, '%'));
-  if (rate.length) parts.push(rate.join('、') + '。');
-  if (t !== '土地') {
-    var fl = []; var up = clean(g('地上樓層')), dn = clean(g('地下樓層'));
-    if (up) fl.push('地上 ' + up + ' 層'); if (dn && dn !== '0') fl.push('地下 ' + dn + ' 層');
-    if (fl.length) parts.push(fl.join('、') + '。');
-    if (g('建築完成日')) parts.push('建築完成日：' + g('建築完成日') + '。');
+  var maxNum = function(v) { var a = String(v || '').replace(/,/g, '').match(/\d+(\.\d+)?/g); return a ? Math.max.apply(null, a.map(parseFloat)) : NaN; };
+  // 用已填的資料「判斷」物件有什麼賣點，寫成推廣用語；不重複上面已經有的數字，資料支持不了的賣點不寫
+  var kind = (t === '土地' ? g('土地類型') : g('建物類別')) || '';
+  var zoneAll = [g('使用分區'), g('國土功能分區'), g('都市或非都市計畫')].join(' ');
+  var landM2 = num(g('土地面積(m²)')), road = num(g('面臨路寬')), wid = num(g('基地面寬')), dep = num(g('基地深度'));
+  var pts = [];
+  // 開頭：只講資料能確定的用途／類別，不加推測
+  var lead = '';
+  if (t === '土地') {
+    if (/農/.test(kind + zoneAll)) lead = '農地，適合農業經營或長期持有';
+    else if (/工業|丁種|產業/.test(kind + zoneAll)) lead = '工業用地，可評估設廠、倉儲等產業使用';
+    else if (kind) lead = kind;
   }
+  if (lead) pts.push(lead + '。');
+  // 規模與地形（只依數字判斷）
+  var shape = [];
+  if (isFinite(landM2) && landM2 >= 3000) shape.push('腹地廣大');
+  else if (isFinite(landM2) && landM2 >= 1000) shape.push('面積適中');
+  if (isFinite(wid) && wid >= 40) shape.push('面寬開闊');
+  else if (isFinite(wid) && isFinite(dep) && wid >= 15 && dep >= wid * 1.5) shape.push('縱深較長');
+  if (shape.length) pts.push(shape.join('、') + '。');
+  // 道路
+  if (isFinite(road) && road >= 12) pts.push('面臨寬敞道路，進出方便。');
+  else if (isFinite(road) && road >= 8) pts.push('面臨道路寬度適中，進出方便。');
+  // 廠房設備（填了才寫）
   if (t === '廠房') {
     var fx = [];
-    if (clean(g('樓地板載重或機具/電梯載重'))) fx.push('樓地板載重／機具載重：' + g('樓地板載重或機具/電梯載重'));
-    if (clean(g('可供用電量'))) fx.push('可供用電 ' + g('可供用電量'));
-    if (clean(g('可供用水量'))) fx.push('可供用水 ' + g('可供用水量'));
-    if (g('是否有廠登') === '是') fx.push('有廠登');
-    if (g('是否有汙水處理廠') === '是') fx.push('有汙水處理廠');
-    if (fx.length) parts.push(fx.join('，') + '。');
+    var eave = maxNum(g('簷高'));
+    if (isFinite(eave) && eave >= 8) fx.push('簷高較高，利於貨架、堆高作業');
+    if (clean(g('可供用電量')) && clean(g('可供用水量'))) fx.push('備有用電、用水資訊可供評估');
+    if (g('是否有廠登') === '是') fx.push('備有廠登');
+    if (g('是否有汙水處理廠') === '是') fx.push('設有汙水處理設施');
+    if (fx.length) pts.push(fx.join('；') + '。');
   }
-  var near = [];
-  [['小學', '小學'], ['國中', '國中'], ['高中', '高中'], ['大學', '大專院校'], ['公園綠地', '公園綠地'], ['醫療機構', '醫療機構'], ['市場購物', '市場購物'], ['鄰近交通', '交通']].forEach(function(p) {
-    var v = clean(g(p[0])); if (v) near.push(p[1] + '有' + v.replace(/[、,，]\s*/g, '、'));
-  });
-  if (near.length) parts.push('附近' + near.join('；') + '。');
-  var out = parts.join('');
-  return out.length > 12 ? out : '';
+  if (t !== '土地' && g('有無車位') === '有') pts.push('附有車位。');
+  // 周邊：只列有填的設施名稱類別
+  var life = [];
+  if (clean(g('小學')) || clean(g('國中')) || clean(g('高中')) || clean(g('大學'))) life.push('學校');
+  if (clean(g('醫療機構'))) life.push('醫療機構');
+  if (clean(g('市場購物'))) life.push('市場');
+  if (clean(g('公園綠地'))) life.push('公園綠地');
+  if (life.length) pts.push('周邊有' + life.join('、') + '可利用。');
+  if (clean(g('鄰近交通'))) pts.push('鄰近交通資源。');
+  if (pts.length < 2) return '';
+  pts.push(t === '土地' ? '歡迎來電洽詢，安排現場看地。' : '歡迎來電洽詢，安排現場看屋。');
+  return pts.join('');
 }
 function renderTypeFields(typeTab) {
   var container = document.getElementById('typeFields');
