@@ -2662,33 +2662,37 @@ function hbpNearest_(geo, kind, pt, n) {   // → [{name, town, m}]
     return g ? { name: x[2], town: x[1], m: hbpDist_(pt, g) } : null;
   }).filter(Boolean).sort(function(a, b) { return a.m - b.m; }).slice(0, n);
 }
-var hbpWatchKey_ = '';
-function hbpWatch_() {   // 每 2 秒看一次：房屋表單、學校格是空的、有位置了，就帶入最近的學校（同一個位置只帶一次，業務清掉就不再補）
+var HBP_CAP_ = { '小學': 8000, '國中': 10000, '高中': 15000, '大學': 30000, '醫療機構': 20000 };
+function hbpFillNearby_(btn) {   // 按「依位置帶入」才找：用座標（或地址）找最近的學校、醫院，列出來問要不要帶入
   var sfx = (currentType === '廠房' || currentType === '土地') ? '(' + currentType + ')' : '';
-  var inputs = {}; ['小學', '國中', '高中', '大學'].concat(sfx ? ['醫療機構'] : []).forEach(function(l) { inputs[l + sfx] = document.querySelector('#typeFields [data-label="' + l + sfx + '"]'); });
-  if (!inputs['小學' + sfx] || !window.HB_PICK && !hbpLoading_ && false) return;
-  var empties = Object.keys(inputs).filter(function(l) { return inputs[l] && !inputs[l].value.trim(); });
-  if (!empties.length) return;
-  var la = document.querySelector('#typeFields [data-label="座標(緯度)"]'), det = document.getElementById('detailAddressInput'), loc = document.querySelector('#typeFields [data-label="案件坐落"]');
-  var key = (la ? la.value : '') + '|' + (loc ? loc.value : '') + '|' + (det ? det.value : '');
-  if (key === hbpWatchKey_ || hbpAutoDone_[key] || !sharedLoginGet_()) return;
-  hbpWatchKey_ = key;
+  var labels = ['小學', '國中', '高中', '大學'].concat(sfx ? ['醫療機構'] : []);
+  var inputs = {};
+  labels.forEach(function(l) { inputs[l + sfx] = document.querySelector('#typeFields [data-label="' + l + sfx + '"]'); });
+  var lg = sharedLoginGet_();
+  if (!lg) { alert('請先登入'); return; }
+  var old = btn.textContent; btn.textContent = '查詢中…'; btn.disabled = true;
+  var back = function() { btn.textContent = old; btn.disabled = false; };
   hbpObjPoint_().then(function(pt) {
-    if (!pt) return;
+    if (!pt) { back(); alert('還沒有位置：請先在地圖上點選座標，或把案件坐落、詳細地址填完整'); return; }
     return hbpGeoLoad_().then(function(geo) {
-      if (!geo || !Object.keys(geo).length) return;
-      var filled = [];
-      empties.forEach(function(l) {
-        var el = inputs[l]; if (!el || el.value.trim()) return;
+      back();
+      if (!geo || !Object.keys(geo).length) { alert('學校座標還沒有資料，請稍後再試，或用「從清單選」'); return; }
+      var cand = [];
+      Object.keys(inputs).forEach(function(l) {
+        var el = inputs[l]; if (!el) return;
         var r = hbpNearest_(geo, HBP_KIND_[l], pt, HBP_NEAR_N_[l]);
-        if (r.length) { el.value = r.map(function(x) { return x.name; }).join('、'); el.dispatchEvent(new Event('input', { bubbles: true })); filled.push(l); }
+        var cap = HBP_CAP_[l.replace(/\((廠房|土地)\)$/, '')];
+        if (cap) r = r.filter(function(x) { return x.m <= cap; });
+        if (r.length) cand.push({ l: l.replace(/\((廠房|土地)\)$/, ''), el: el, text: r.map(function(x) { return x.name + '（' + hbpDistText_(x.m) + '）'; }).join('、'), names: r.map(function(x) { return x.name; }).join('、'), has: !!el.value.trim() });
       });
-      hbpAutoDone_[key] = true;
-      if (filled.length) showToast('已依物件位置帶入周邊的' + filled.join('、') + '（可按「從清單選」增減）', 'success', true);
+      if (!cand.length) { alert('這個位置附近沒有找到學校或醫院（學校座標可能還沒轉完），可以用「從清單選」'); return; }
+      var msg = '依物件位置，找到附近的：\n\n' + cand.map(function(c) { return c.l + '：' + c.text + (c.has ? '（這格已有內容，會取代）' : ''); }).join('\n') + '\n\n要帶入嗎？';
+      if (!window.confirm(msg)) return;
+      cand.forEach(function(c) { c.el.value = c.names; c.el.dispatchEvent(new Event('input', { bubbles: true })); });
+      showToast('已帶入周邊的' + cand.map(function(c) { return c.l; }).join('、') + '（可按「從清單選」增減）', 'success', true);
     });
-  });
+  }).catch(function() { back(); alert('查詢失敗，請稍後再試'); });
 }
-setInterval(function() { try { hbpWatch_(); } catch (e) {} }, 2000);
 
 function renderTypeFields(typeTab) {
   var container = document.getElementById('typeFields');
@@ -3253,6 +3257,12 @@ function renderTypeFields(typeTab) {
     }
     wrap.appendChild(el);
     if (HBP_KIND_[f.label] && f.type === 'text') attachHbPicker_(el, wrap, f.label);
+    if ((f.label === '小學' || f.label === '小學(廠房)' || f.label === '小學(土地)') && f.type === 'text') {
+      var nb = document.createElement('button'); nb.type = 'button'; nb.className = 'hbp-btn'; nb.textContent = '📍 依位置帶入';
+      nb.title = '用座標（或地址）找附近的學校、醫院，列出來讓你確認';
+      nb.onclick = function(e) { e.preventDefault(); e.stopPropagation(); hbpFillNearby_(nb); };
+      wrap.querySelector('label').appendChild(nb);
+    }
     if (f.type === 'roc-date' || f.type === 'roc-month') attachRocPreview_(el);
     if (f.type === 'roc-date' && f.label === '建築完成日') attachDateTextToggle_(el);
 
