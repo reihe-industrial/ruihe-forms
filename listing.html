@@ -232,7 +232,7 @@
     /* 從住商清單選（學校、醫院、公園綠地）：標題旁小按鈕＋跳出視窗 */
     .hbp-btn { margin-left: 10px; padding: 3px 13px; border: 1px solid var(--brand-dark); background: var(--brand); color: #fff; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; vertical-align: 0; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
     .hbp-btn:hover { background: var(--brand-dark); }
-    .feat-gen-btn { display: inline-block; margin: 0 0 8px 0; padding: 9px 22px; border: 2px solid #e65100; background: linear-gradient(#ff9800,#f57c00); color: #fff; border-radius: 8px; font-size: 16px; font-weight: 800; cursor: pointer; box-shadow: 0 2px 6px rgba(230,81,0,.45); letter-spacing: 1px; }
+    .feat-gen-btn { display: inline-block; margin: 0 0 6px 0; padding: 5px 14px; border: 1px solid #e65100; background: #f57c00; color: #fff; border-radius: 6px; font-size: 14px; font-weight: 700; cursor: pointer; }
     .feat-gen-btn:hover { background: #e65100; }
     .hbp-overlay { position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,.38); align-items: center; justify-content: center; padding: 16px; }
     .hbp-dialog { background: #fff; border-radius: 14px; width: min(640px, 100%); max-height: 86vh; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
@@ -3320,7 +3320,7 @@ function renderTypeFields(typeTab) {
       wrap.querySelector('label').appendChild(nb);
     }
     if (f.label === '特色說明' && f.type === 'textarea') {
-      var gb = document.createElement('button'); gb.type = 'button'; gb.className = 'feat-gen-btn'; gb.textContent = '✨ 自動產生特色說明（按我，用上面已填的資料產生）';
+      var gb = document.createElement('button'); gb.type = 'button'; gb.className = 'feat-gen-btn'; gb.textContent = '✨ 自動產生特色說明';
       gb.title = '用上面已填的資料組一段說明，產生後可以自己修改';
       gb.onclick = function(e) {
         e.preventDefault(); e.stopPropagation();
