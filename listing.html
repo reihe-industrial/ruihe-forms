@@ -1610,6 +1610,14 @@ var FIELD_CONFIG = {
     { label: '車位說明', type: 'text', group: 'parking', required: true },
     { label: '車位價格', type: 'select', options: ['含在總價內','單獨計算'], group: 'parking', controlsGroup: 'parkingPrice', showWhen: '單獨計算', hint: '車位有另外計價選「單獨計算」，上面「總價」就填不含車位的價格；車位價格已經算在總價裡就選「含在總價內」' },
     { label: '車位總價', type: 'price', group: 'parkingPrice', required: true, hint: '填整個車位（所有車位合計）的價格，數字加單位。範例：300 萬；租賃範例：3000 元/月' },
+    { label: '小學(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '國中(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '高中(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '大學(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '市場購物(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '公園綠地(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '醫療機構(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '鄰近交通(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
   ],
   '土地': [
     { label: '案名', type: 'text', required: true, maxlength: 15, hint: '最多15字' },
@@ -1654,6 +1662,14 @@ var FIELD_CONFIG = {
     { label: '其他備註說明', type: 'textarea', hint: '如產權、帶看注意事項等' },
     { label: '周圍環境其他說明(土地)', type: 'textarea', required: true,
       hint: '如：土地為凶宅、鄰地為高汙染行業、附近有公告汙染場址、土地位於斷層帶等\n※土地汙染查詢\nhttps://sgw.moenv.gov.tw/SgwSiteInfo/SituationMap/\n※土地參考資訊檔查詢\nhttps://moiref.moi.gov.tw/pubref/\n※地質敏感查詢\nhttps://eland.nlma.gov.tw/seportal (正式申調平台)\nhttps://gsa.gsmma.gov.tw/gwh/gsb97-1/sys_2014b_pg/index.cfm (地質敏感區查詢系統)\nhttps://dmap.ncdr.nat.gov.tw/1109/map/ (3D潛勢地圖)' },
+    { label: '小學(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '國中(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '高中(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '大學(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '市場購物(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '公園綠地(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '醫療機構(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '鄰近交通(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
   ],
   '房屋': [
     { label: '房屋類別', type: 'select', options: ['成屋', '預售屋'], required: true, hint: '預售屋沒有謄本，請依契約填寫' },
@@ -2681,6 +2697,7 @@ function renderTypeFields(typeTab) {
   var landUseRebuildFn = null; // 「使用分區」選項的重建函式，plan select 改變時呼叫
   var WIDE_FIELD_TYPES = ['map-point', 'textarea', 'per-floor-height', 'checkbox', 'checkbox-region', 'checkbox-other', 'checkbox-other-conditional', 'multi-text', 'address-detail'];
   fields.forEach(function(f) {
+    if (f.secOnly && !(EDIT_MODE && editIsSec_())) return; // 周邊資訊（廠房、土地）：業務不顯示，只有秘書、管理員在修改頁填（拋轉用）
     if (f.type === 'district-block') { container.appendChild(districtBlockEl_); return; }
     var wrap = document.createElement('div');
     wrap.className = 'field' + ((WIDE_FIELD_TYPES.indexOf(f.type) !== -1 || f.wide) ? ' field-wide' : '');
@@ -2688,7 +2705,7 @@ function renderTypeFields(typeTab) {
 
     var lbl = document.createElement('label');
     if (f.required) lbl.className = 'required';
-    lbl.textContent = f.label;
+    lbl.textContent = f.secOnly ? f.label.replace(/\((廠房|土地)\)$/, '') : f.label;
     wrap.appendChild(lbl);
 
     // 說明文字放在題目正下方、輸入框正上方（跟原本 Google 表單版面一致），
