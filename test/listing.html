@@ -6592,7 +6592,7 @@ function editViewPhoto_(key, f, btn) {
       if (/^image\//.test(res.mime)) { var img = document.createElement('img'); img.src = url; img.alt = res.name; body.appendChild(img); }
       else { var fr = document.createElement('iframe'); fr.src = url; fr.title = res.name; body.appendChild(fr); }
       function close() { document.removeEventListener('keydown', onKey); overlay.remove(); URL.revokeObjectURL(url); }
-      function onKey(e) { if (e.key === 'Escape') close(); }
+      function onKey() {}   // 一定要按其中一個按鈕，不能按 Esc 或點旁邊就關掉，避免沒看到
       closeBtn.addEventListener('click', close);
       overlay.addEventListener('click', function(e) { if (e.target === overlay) close(); });
       document.addEventListener('keydown', onKey);
@@ -7435,7 +7435,7 @@ var deedTypeDismiss_ = '';
 function deedTypeNow_() { var r = document.querySelector('input[name="typeTab"]:checked'); return r ? r.value : ''; }
 function deedTypeGuess_() { return deedGuessType_(deedState_.filter(function(x) { return x.include; }).map(function(x) { return x.rec; })); }
 function deedTypeMismatch_() { var g = deedTypeGuess_(); return g.type && g.type !== '土地' && g.type !== deedTypeNow_() && deedTypeDismiss_ !== g.type + '|' + deedTypeNow_() ? g : null; }
-function deedTypeHint_() {
+function deedTypeHint_(popup) {
   var el = document.getElementById('deedTypeHint'); if (!el) return;
   var g = deedTypeGuess_(), now = deedTypeNow_();
   el.innerHTML = '';
@@ -7450,6 +7450,26 @@ function deedTypeHint_() {
   var b2 = document.createElement('button'); b2.type = 'button'; b2.textContent = '不用，維持「' + now + '」'; b2.style.cssText = 'padding:8px 16px;background:#eee;color:#333;border:none;border-radius:8px;cursor:pointer;';
   b2.addEventListener('click', function() { deedTypeDismiss_ = g.type + '|' + now; el.style.display = 'none'; });
   row.appendChild(b1); row.appendChild(b2); el.appendChild(row);
+  if (popup && deedTypeDismiss_ !== g.type + '|' + now) deedTypeModal_(g, now, el);
+}
+// 謄本讀好、種類跟謄本不一樣：跳出彈窗（上面紅框仍保留）
+function deedTypeModal_(g, now, el) {
+  var old = document.getElementById('deedTypeModal'); if (old) old.remove();
+  var ov = document.createElement('div'); ov.id = 'deedTypeModal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;';
+  var box = document.createElement('div');
+  box.style.cssText = 'background:#fff;border-radius:14px;max-width:460px;width:100%;padding:20px 22px;box-shadow:0 10px 40px rgba(0,0,0,.3);line-height:1.7;font-size:16px;';
+  var h = document.createElement('div'); h.style.cssText = 'font-size:18px;font-weight:700;color:#B3261E;margin-bottom:8px;'; h.textContent = '❗ 物件種類可能選錯了';
+  var t = document.createElement('div'); t.innerHTML = '依謄本，這件比較像「<b>' + g.type + '</b>」（' + String(g.reason).replace(/</g, '&lt;') + '），你現在選的是「<b>' + now + '</b>」。';
+  var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px;margin-top:16px;justify-content:flex-end;flex-wrap:wrap;';
+  function close() { ov.remove(); document.removeEventListener('keydown', onKey); }
+  function onKey() {}   // 一定要按其中一個按鈕，不能按 Esc 或點旁邊就關掉，避免沒看到
+  var b1 = document.createElement('button'); b1.type = 'button'; b1.textContent = '改成「' + g.type + '」'; b1.style.cssText = 'padding:10px 18px;background:#B3261E;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:16px;cursor:pointer;';
+  b1.addEventListener('click', function() { close(); var r = document.querySelector('input[name="typeTab"][value="' + g.type + '"]'); if (r) r.click(); deedTypeHint_(); });
+  var b2 = document.createElement('button'); b2.type = 'button'; b2.textContent = '不用，維持「' + now + '」'; b2.style.cssText = 'padding:10px 18px;background:#eee;color:#333;border:none;border-radius:8px;font-size:16px;cursor:pointer;';
+  b2.addEventListener('click', function() { close(); deedTypeDismiss_ = g.type + '|' + now; if (el) el.style.display = 'none'; });
+  row.appendChild(b2); row.appendChild(b1); box.appendChild(h); box.appendChild(t); box.appendChild(row); ov.appendChild(box);
+  document.addEventListener('keydown', onKey); document.body.appendChild(ov);
 }
 document.querySelectorAll('input[name="typeTab"]').forEach(function(r) { r.addEventListener('change', function() { if (deedState_.length) deedTypeHint_(); }); });
 // 修改頁（秘書、管理員）：讀這件案件雲端資料夾裡的謄本，判斷種類；跟目前不一樣就提醒，旁邊直接可以更改
@@ -7502,7 +7522,7 @@ async function handleDeedFiles_(fileList) {
     }
   }
   renderDeedPreview_(msgs);
-  deedTypeHint_();
+  deedTypeHint_(true);
 }
 
 // ---------- 帶入欄位 ----------
