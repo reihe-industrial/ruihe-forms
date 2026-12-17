@@ -232,6 +232,8 @@
     /* 從住商清單選（學校、醫院、公園綠地）：標題旁小按鈕＋跳出視窗 */
     .hbp-btn { margin-left: 10px; padding: 3px 13px; border: 1px solid var(--brand-dark); background: var(--brand); color: #fff; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; vertical-align: 0; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
     .hbp-btn:hover { background: var(--brand-dark); }
+    .feat-gen-btn { display: inline-block; margin: 0 0 8px 0; padding: 9px 22px; border: 2px solid #e65100; background: linear-gradient(#ff9800,#f57c00); color: #fff; border-radius: 8px; font-size: 16px; font-weight: 800; cursor: pointer; box-shadow: 0 2px 6px rgba(230,81,0,.45); letter-spacing: 1px; }
+    .feat-gen-btn:hover { background: #e65100; }
     .hbp-overlay { position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,.38); align-items: center; justify-content: center; padding: 16px; }
     .hbp-dialog { background: #fff; border-radius: 14px; width: min(640px, 100%); max-height: 86vh; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
     .hbp-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 8px; font-size: 15px; color: var(--brand-dark); }
@@ -2694,6 +2696,60 @@ function hbpFillNearby_(btn) {   // 按「依位置帶入」才找：用座標�
   }).catch(function() { back(); alert('查詢失敗，請稍後再試'); });
 }
 
+// ===== 自動產生特色說明（115/12/17）：只用表單裡已填的欄位組文字，沒填的不寫；產生後可以自己改 =====
+function genFeature_() {
+  var t = currentType, fv;
+  try { fv = collectFormValues_([]).fieldValues || {}; } catch (e) { fv = {}; }
+  var g = function(l) { var v = fv[l] != null ? fv[l] : fv[l + '(' + t + ')']; return (v == null ? '' : String(v)).trim(); };
+  var clean = function(v) { return /^(待查|無|-|—)$/.test(v) ? '' : v; };
+  var num = function(v) { var m = String(v || '').replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; };
+  var ping = function(m2) { return Math.round(m2 * 0.3025 * 100) / 100; };
+  var fmt = function(n) { return n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+  var withUnit = function(v, u) { v = clean(v); if (!v) return ''; return /^[\d.,]+$/.test(v) ? v + u : v; };
+  var parts = [];
+  var loc = g('案件坐落');
+  var kind = t === '土地' ? (g('土地類型') || '土地') : (t === '廠房' ? (g('建物類別') || '廠房') : (g('建物類別') || '房屋'));
+  kind = kind.replace(/[、,，]/g, '、');
+  parts.push((loc ? loc : '') + kind + (t === '房屋' && g('房屋類別') ? '（' + g('房屋類別') + '）' : '') + '，');
+  var area = [];
+  var la = num(g('土地面積(m²)')); if (isFinite(la) && la > 0) area.push('土地約 ' + fmt(ping(la)) + ' 坪（' + fmt(la) + ' ㎡）');
+  var ba = num(g('主建物面積(m²)')); if (isFinite(ba) && ba > 0) area.push('主建物約 ' + fmt(ping(ba)) + ' 坪');
+  var xa = num(g('附屬建物面積(m²)')); if (isFinite(xa) && xa > 0) area.push('附屬建物約 ' + fmt(ping(xa)) + ' 坪');
+  if (g('產權範圍') === '持分' && g('持分比例')) area.unshift('持分 ' + g('持分比例'));
+  if (area.length) parts.push(area.join('、') + '。');
+  else parts[0] = parts[0].replace(/，$/, '。');
+  var zone = [clean(g('都市或非都市計畫')), clean(g('使用分區')), clean(g('國土功能分區'))].filter(Boolean).join('，');
+  if (zone) parts.push('使用分區：' + zone + '。');
+  var road = withUnit(g('面臨路寬'), ' 米'), wid = withUnit(g('基地面寬'), ' 米'), dep = withUnit(g('基地深度'), ' 米');
+  var rd = []; if (road) rd.push('面臨路寬約 ' + road); if (wid) rd.push('面寬約 ' + wid); if (dep) rd.push('深度約 ' + dep);
+  if (rd.length) parts.push(rd.join('、') + '。');
+  var rate = []; var zeroOff = function(v) { return /^0+(\.0+)?%?$/.test(v) ? '' : v; };
+  var br = zeroOff(clean(g('建蔽率'))), fr = zeroOff(clean(g('容積率')));
+  if (br) rate.push('建蔽率 ' + withUnit(br, '%')); if (fr) rate.push('容積率 ' + withUnit(fr, '%'));
+  if (rate.length) parts.push(rate.join('、') + '。');
+  if (t !== '土地') {
+    var fl = []; var up = clean(g('地上樓層')), dn = clean(g('地下樓層'));
+    if (up) fl.push('地上 ' + up + ' 層'); if (dn && dn !== '0') fl.push('地下 ' + dn + ' 層');
+    if (fl.length) parts.push(fl.join('、') + '。');
+    if (g('建築完成日')) parts.push('建築完成日：' + g('建築完成日') + '。');
+  }
+  if (t === '廠房') {
+    var fx = [];
+    if (clean(g('樓地板載重或機具/電梯載重'))) fx.push('樓地板載重／機具載重：' + g('樓地板載重或機具/電梯載重'));
+    if (clean(g('可供用電量'))) fx.push('可供用電 ' + g('可供用電量'));
+    if (clean(g('可供用水量'))) fx.push('可供用水 ' + g('可供用水量'));
+    if (g('是否有廠登') === '是') fx.push('有廠登');
+    if (g('是否有汙水處理廠') === '是') fx.push('有汙水處理廠');
+    if (fx.length) parts.push(fx.join('，') + '。');
+  }
+  var near = [];
+  [['小學', '小學'], ['國中', '國中'], ['高中', '高中'], ['大學', '大專院校'], ['公園綠地', '公園綠地'], ['醫療機構', '醫療機構'], ['市場購物', '市場購物'], ['鄰近交通', '交通']].forEach(function(p) {
+    var v = clean(g(p[0])); if (v) near.push(p[1] + '有' + v.replace(/[、,，]\s*/g, '、'));
+  });
+  if (near.length) parts.push('附近' + near.join('；') + '。');
+  var out = parts.join('');
+  return out.length > 12 ? out : '';
+}
 function renderTypeFields(typeTab) {
   var container = document.getElementById('typeFields');
   // 先把地段區塊搬回暫存區，不然清空欄位時它會跟著被清掉
@@ -3262,6 +3318,19 @@ function renderTypeFields(typeTab) {
       nb.title = '用座標（或地址）找附近的學校、醫院，列出來讓你確認';
       nb.onclick = function(e) { e.preventDefault(); e.stopPropagation(); hbpFillNearby_(nb); };
       wrap.querySelector('label').appendChild(nb);
+    }
+    if (f.label === '特色說明' && f.type === 'textarea') {
+      var gb = document.createElement('button'); gb.type = 'button'; gb.className = 'feat-gen-btn'; gb.textContent = '✨ 自動產生特色說明（按我，用上面已填的資料產生）';
+      gb.title = '用上面已填的資料組一段說明，產生後可以自己修改';
+      gb.onclick = function(e) {
+        e.preventDefault(); e.stopPropagation();
+        var txt = genFeature_();
+        if (!txt) { alert('上面已填的資料還太少，先填案件坐落、面積、使用分區等欄位再按'); return; }
+        if (el.value.trim() && !window.confirm('特色說明已經有內容，要用自動產生的取代嗎？\n\n' + txt)) return;
+        el.value = txt; el.dispatchEvent(new Event('input', { bubbles: true }));
+        showToast('已產生，請看過、修改後再送出', 'success', true);
+      };
+      el.parentNode.insertBefore(gb, el);
     }
     if (f.type === 'roc-date' || f.type === 'roc-month') attachRocPreview_(el);
     if (f.type === 'roc-date' && f.label === '建築完成日') attachDateTextToggle_(el);
