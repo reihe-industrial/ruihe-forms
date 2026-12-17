@@ -2490,6 +2490,7 @@ function openMapPicker_(initial, onDone) {
 
 // ===== 從住商清單選學校、醫院、公園綠地（115/12/16）：本區＋相鄰區；選到的名稱寫進原本的文字欄，送出、修改、草稿都不用動 =====
 var HBP_KIND_ = { '小學': 'S5', '國中': 'S4', '高中': 'S23', '大學': 'S1', '醫療機構': 'H', '公園綠地': 'P' };
+['廠房', '土地'].forEach(function(t) { Object.keys(HBP_KIND_).slice().forEach(function(k) { if (k.indexOf('(') === -1) HBP_KIND_[k + '(' + t + ')'] = HBP_KIND_[k]; }); });   // 廠房、土地的周邊欄位（秘書填）也能從清單選
 var hbpLoading_ = null;
 function hbpLoad_(cb) {
   if (window.HB_PICK) return cb();
@@ -2617,7 +2618,7 @@ function attachHbPicker_(input, wrap, label) {
       if (err) { alert('清單載入失敗，請稍後再試，或直接手填'); return; }
       var st = hbpState_; st.input = input; st.kind = kind; st.label = label;
       var g = hbpGuess_(); if (g) { st.county = g[0]; st.town = g[1]; }
-      var ov = hbpEnsureModal_(); ov.querySelector('.hbp-title').textContent = '選' + label + '（本區＋鄰近區，可多選）';
+      var ov = hbpEnsureModal_(); ov.querySelector('.hbp-title').textContent = '選' + label.replace(/\((廠房|土地)\)$/, '') + '（本區＋鄰近區，可多選）';
       ov.querySelector('.hbp-body').innerHTML = ''; ov.style.display = 'flex'; hbpRender_();
     });
   };
@@ -2625,7 +2626,8 @@ function attachHbPicker_(input, wrap, label) {
 }
 
 // ===== 周邊學校自動帶入（115/12/16）：用物件座標（或地址轉座標）找最近的學校；學校座標由後端 schoolGeoGet 提供 =====
-var HBP_NEAR_N_ = { '小學': 3, '國中': 2, '高中': 2, '大學': 1 };
+var HBP_NEAR_N_ = { '小學': 3, '國中': 2, '高中': 2, '大學': 1, '醫療機構': 2 };
+['廠房', '土地'].forEach(function(t) { Object.keys(HBP_NEAR_N_).slice().forEach(function(k) { if (k.indexOf('(') === -1) HBP_NEAR_N_[k + '(' + t + ')'] = HBP_NEAR_N_[k]; }); });
 var hbpGeo_ = null, hbpGeoLoading_ = null, hbpGeocache_ = {}, hbpAutoDone_ = {};
 function hbpGeoLoad_() {   // → Promise<{key: [lat,lng]}>，沒有資料或失敗回傳 {}
   if (hbpGeo_) return Promise.resolve(hbpGeo_);
@@ -2662,8 +2664,9 @@ function hbpNearest_(geo, kind, pt, n) {   // → [{name, town, m}]
 }
 var hbpWatchKey_ = '';
 function hbpWatch_() {   // 每 2 秒看一次：房屋表單、學校格是空的、有位置了，就帶入最近的學校（同一個位置只帶一次，業務清掉就不再補）
-  var inputs = {}; ['小學', '國中', '高中', '大學'].forEach(function(l) { inputs[l] = document.querySelector('#typeFields [data-label="' + l + '"]'); });
-  if (!inputs['小學'] || !window.HB_PICK && !hbpLoading_ && false) return;
+  var sfx = (currentType === '廠房' || currentType === '土地') ? '(' + currentType + ')' : '';
+  var inputs = {}; ['小學', '國中', '高中', '大學'].concat(sfx ? ['醫療機構'] : []).forEach(function(l) { inputs[l + sfx] = document.querySelector('#typeFields [data-label="' + l + sfx + '"]'); });
+  if (!inputs['小學' + sfx] || !window.HB_PICK && !hbpLoading_ && false) return;
   var empties = Object.keys(inputs).filter(function(l) { return inputs[l] && !inputs[l].value.trim(); });
   if (!empties.length) return;
   var la = document.querySelector('#typeFields [data-label="座標(緯度)"]'), det = document.getElementById('detailAddressInput'), loc = document.querySelector('#typeFields [data-label="案件坐落"]');
