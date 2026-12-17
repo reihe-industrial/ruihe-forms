@@ -111,6 +111,8 @@
     .tag.t-land { background: var(--t-land-soft); color: var(--t-land); }
     .tag.t-house { background: var(--t-house-soft); color: var(--t-house); }
     .tag.sub { font-weight: 500; background: #fff; border: 1px solid currentColor; }
+    .tag-stack + .tag-stack { margin-top: 4px; }
+    .tag-sub-row { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 3px; }
     .tag.rs { background: #fff; border: 1px solid var(--line); color: var(--ink); }
 
     /* 電腦：表格 */
@@ -840,10 +842,11 @@ function applyAndRender() {
   if (!list.length) { box.innerHTML = '<div class="empty">沒有符合條件的客需。<br><button type="button" class="btn ghost" style="margin-top:12px;" onclick="clearFilters()">清除篩選</button></div>'; return; }
   box.innerHTML = DESKTOP_QUERY.matches ? tableHtml(list) : cardsHtml(list);
 }
-function typeTags(it) {
+function typeTags(it, stack) {   // stack：表格用，細項標籤放第二列
   return it.types.map(function(t) {
     var cls = t === '廠房' ? 't-factory' : t === '土地' ? 't-land' : t === '房屋' ? 't-house' : '';
     var subs = t === '房屋' ? it.houseTags : t === '土地' ? it.landTags : [];   // 選「其他」自己輸入的，標籤直接顯示輸入的字
+    if (stack) return '<div class="tag-stack"><div><span class="tag ' + cls + '">' + esc(t) + '</span></div>' + (subs.length ? '<div class="tag-sub-row">' + subs.map(function(k) { return '<span class="tag sub ' + cls + '">' + esc(k) + '</span>'; }).join(' ') + '</div>' : '') + '</div>';
     return '<span class="tag ' + cls + '">' + esc(t) + '</span>' + subs.map(function(k) { return ' <span class="tag sub ' + cls + '">' + esc(k) + '</span>'; }).join('');
   }).join(' ');
 }
@@ -919,7 +922,7 @@ function tableHtml(list) {
     var open = !!openKeys[it.key];
     var r = it.row;
     var main = '<tr class="main' + (open ? ' open' : '') + '" data-key="' + esc(it.key) + '" aria-expanded="' + open + '">' +
-      '<td>' + agentHtml(it) + '</td><td>' + esc(cell(r, '填表日期')) + '</td><td>' + typeTags(it) + '</td><td>' + esc(it.demand) + '</td>' +
+      '<td>' + agentHtml(it) + '</td><td>' + esc(cell(r, '填表日期')) + '</td><td>' + typeTags(it, true) + '</td><td>' + esc(it.demand) + '</td>' +
       '<td class="wrap"><div class="demand-lines">' + demandLines(it).map(function(l) { return '<div>' + esc(l) + '</div>'; }).join('') + '</div></td>' +
       '<td class="wrap">' + esc(cell(r, '目標區域')) + '</td><td class="wrap">' + esc(cell(r, '產業類別')) + '</td>' +
       '<td>' + esc(cell(r, '進駐時間')) + '</td><td>' + esc(cell(r, '客戶急迫程度')) + '</td>' +
