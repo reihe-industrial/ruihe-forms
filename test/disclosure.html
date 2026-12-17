@@ -390,40 +390,56 @@ function lvS() { if (!X.lv || !X.lv.rows) X.lv = { rows: [], idxNow: '', ded: ''
 function lvShare(t) { t = String(t == null ? '' : t).replace(/\s/g, ''); if (!t) return 1; var m = t.match(/^(\d+(?:\.\d+)?)[\/分之](\d+(?:\.\d+)?)$/); if (m) return parseFloat(m[1]) / (parseFloat(m[2]) || 1); var n = parseFloat(t); return isFinite(n) ? n : 1; }
 function lvNum(t) { var n = parseFloat(String(t == null ? '' : t).replace(/,/g, '')); return isFinite(n) ? n : null; }
 function lvMoney(n) { return Math.round(n).toLocaleString('en-US'); }
-function lvCalc() {
-  var s = lvS(), decl = 0, prev = 0, used = 0, noIdx = false, zoneFarm = false;
-  var now = lvNum(s.idxNow);
+var CPI_TAX = null;   // 稅務專用物價指數表（cpi-tax.json，每月由 GitHub 自動更新）
+function lvCpiLoad_() { try { fetch('cpi-tax.json?_=' + Date.now()).then(function(r) { return r.ok ? r.json() : null; }).then(function(j) { if (j && j.table) { CPI_TAX = j; if (X && X.lv && X.lv.rows && X.lv.rows.length) lvRerender(); } }).catch(function() {}); } catch (e) {} }
+function lvCpiAuto_(ym) { // 前次年月 → 指數表裡「以該年月為100時，最新月的指數」；查不到回傳 ''
+  var m = String(ym || '').match(/(\d{2,3})\D+(\d{1,2})/); if (!m || !CPI_TAX) return '';
+  var row = CPI_TAX.table[String(parseInt(m[1], 10))], v = row && row.m[parseInt(m[2], 10) - 1];
+  return v ? String(v) : '';
+}
+function lvSel_(r) { return r.sel !== '0'; }
+function lvTax_(gain, prev, years) { // → { tax, rate, reduce, ratio }
+  if (!(gain > 0 && prev > 0)) return { tax: 0, rate: '', reduce: 0, ratio: null };
+  var ratio = gain / prev, y = years || 0, red = y > 40 ? 0.4 : y > 30 ? 0.3 : y > 20 ? 0.2 : 0, tax, rate;   // 財政部：超過 20／30／40 年才減徵
+  if (ratio < 1) { tax = gain * 0.2; rate = '20%'; }
+  else if (ratio < 2) { tax = gain * 0.3 - prev * 0.1; rate = '30%'; }
+  else { tax = gain * 0.4 - prev * 0.3; rate = '40%'; }
+  if (red) tax = tax - (tax - gain * 0.2) * red;
+  return { tax: Math.max(0, tax), rate: rate, reduce: red, ratio: ratio };
+}
+function lvCalc() {   // 每一筆（每位所有權人、每個地號）分別算稅再加總，只算有勾選的
+  var s = lvS(), decl = 0, prev = 0, used = 0, noIdx = false, zoneFarm = false, list = [], totArea = 0, anyRural = false, unsel = 0;
+  var gy = lvNum(s.years);
   s.rows.forEach(function(r) {
+    if (!lvSel_(r)) { unsel++; return; }
     var a = lvNum(r.area), d = lvNum(r.decl), p = lvNum(r.prev), sh = lvShare(r.share);
     if (/農/.test(r.zone || '')) zoneFarm = true;
     if (a == null || d == null || p == null) return;
     used++;
-    decl += a * d * sh;
-    var pi = lvNum(r.prevIdx), f = 1;
-    if (now && pi) f = now / pi; else noIdx = true;
-    prev += a * p * sh * f;
+    var cpi = lvNum(r.cpi) || lvNum(lvCpiAuto_(r.prevYM)), f = 1; if (cpi) f = cpi / 100; else noIdx = true;
+    var di = a * d * sh, pi = a * p * sh * f, yi = lvNum(r.years); if (yi == null) yi = gy;
+    decl += di; prev += pi; totArea += a * sh; if (r.urban === false) anyRural = true;
+    list.push({ d: di, p: pi, y: yi });
   });
   var ded = lvNum(s.ded) || 0, gain = decl - prev - ded;
-  var out = { used: used, decl: decl, prev: prev, ded: ded, gain: gain, noIdx: noIdx, zoneFarm: zoneFarm, general: 0, self: 0, ratio: null, rate: '', reduce: 0 };
+  var out = { used: used, unsel: unsel, decl: decl, prev: prev, ded: ded, gain: gain, noIdx: noIdx, zoneFarm: zoneFarm, general: 0, self: 0, ratio: null, rate: '', reduce: 0, capped: false, many: list.length > 1 };
   if (!used) return out;
-  if (gain > 0 && prev > 0) {
-    var ratio = gain / prev, tax;
-    if (ratio <= 1) { tax = gain * 0.2; out.rate = '20%'; }
-    else if (ratio <= 2) { tax = gain * 0.3 - prev * 0.1; out.rate = '30%'; }
-    else { tax = gain * 0.4 - prev * 0.3; out.rate = '40%'; }
-    var y = lvNum(s.years) || 0, red = y >= 40 ? 0.4 : y >= 30 ? 0.3 : y >= 20 ? 0.2 : 0;
-    if (red) tax = tax - (tax - gain * 0.2) * red;
-    out.ratio = ratio; out.reduce = red; out.general = Math.max(0, tax); out.self = gain * 0.1;
-  }
+  var limit = anyRural ? 700 : 300, f2 = totArea > limit ? limit / totArea : 1; out.capped = f2 < 1;
+  list.forEach(function(x) {
+    var g = x.d - x.p - (decl > 0 ? ded * x.d / decl : 0), t = lvTax_(g, x.p, x.y);
+    out.general += t.tax; out.self += g > 0 ? g * 0.1 * f2 + t.tax * (1 - f2) : 0;
+    if (list.length === 1) { out.ratio = t.ratio; out.rate = t.rate; out.reduce = t.reduce; }
+  });
   return out;
 }
 function lvResultHtml() {
   var c = lvCalc();
-  if (!c.used) return '<div class="small">還沒有可算的地號：請上傳土地謄本，或按「新增一筆」自己填面積和現值。</div>';
+  if (!c.used) return '<div class="small">' + (c.unsel ? '請在上表勾選「本次出售」的地號／持分（一塊地有多位所有權人時，只勾這次要賣的那幾位）。' : '還沒有可算的地號：請上傳土地謄本，或按「新增一筆」自己填面積和現值。') + '</div>';
   var h = '<div>申報移轉現值合計：' + lvMoney(c.decl) + ' 元　前次移轉現值（物價調整後）合計：' + lvMoney(c.prev) + ' 元　扣除項目：' + lvMoney(c.ded) + ' 元</div>' +
-    '<div>漲價總數額：' + lvMoney(c.gain) + ' 元' + (c.ratio != null ? '（漲幅 ' + Math.round(c.ratio * 100) + '%，適用 ' + c.rate + (c.reduce ? '，持有年限減徵 ' + Math.round(c.reduce * 100) + '%' : '') + '）' : '') + '</div>' +
+    '<div>漲價總數額：' + lvMoney(c.gain) + ' 元' + (c.ratio != null ? '（漲幅 ' + Math.round(c.ratio * 100) + '%，適用 ' + c.rate + (c.reduce ? '，持有年限減徵 ' + Math.round(c.reduce * 100) + '%' : '') + '）' : c.many ? '（每一筆分別依漲幅與持有年限計算後加總）' : '') + '</div>' +
     '<div><b>一般稅率推估：' + lvMoney(c.general) + ' 元　自用住宅（10%）推估：' + lvMoney(c.self) + ' 元</b></div>';
-  if (c.noIdx) h += '<div class="err small">有地號沒填物價指數（本次或前次），那幾筆沒有調整物價，稅額會偏高。</div>';
+  if (c.noIdx) h += '<div class="err small">有幾筆沒填物價指數，那幾筆沒有調整物價，稅額會偏高。</div>';
+  if (c.capped) h += '<div class="small">自用住宅稅率有面積上限（都市 300 ㎡、非都市 700 ㎡），超過的部分已按一般稅率計算。</div>';
   if (c.zoneFarm) h += '<div class="small">土地是農業用地：如果買方符合資格、移轉後繼續作農業使用，依土地稅法可不課徵土地增值稅，請地政士確認。</div>';
   h += '<div class="small">自用住宅稅率要符合條件才適用（例如本人或配偶、未成年子女設籍並自住、一生一次或一生一屋、面積限制）。此為推估，以稅捐機關核定為準。</div>';
   return h;
@@ -432,13 +448,14 @@ function lvPanelHtml() {
   var s = lvS();
   var inp = function(i, k, w, ph) { return '<input class="lvin" data-lv="' + i + ':' + k + '" value="' + esc(s.rows[i][k] || '') + '" style="width:' + w + 'px" placeholder="' + (ph || '') + '">'; };
   var rows = s.rows.map(function(r, i) {
-    return '<tr><td>' + inp(i, 'label', 90, '地號') + '</td><td>' + inp(i, 'area', 70, '㎡') + '</td><td>' + inp(i, 'share', 40, '1') + '</td><td>' + inp(i, 'decl', 70, '元/㎡') + '</td><td>' + inp(i, 'prev', 70, '元/㎡') + '</td><td>' + inp(i, 'prevYM', 56, '103/06') + '</td><td>' + inp(i, 'prevIdx', 56, '前次指數') + '</td><td><a href="#" data-lvdel="' + i + '">刪除</a></td></tr>';
+    var info = (r.ord ? '次序' + r.ord : '') + (r.acq ? ' ' + r.acq + '取得' : '');
+    return '<tr' + (lvSel_(r) ? '' : ' style="opacity:.55"') + '><td style="white-space:nowrap"><input type="checkbox" data-lvsel="' + i + '"' + (lvSel_(r) ? ' checked' : '') + ' title="本次出售"> <span class="small">' + esc(info) + '</span></td><td>' + inp(i, 'label', 90, '地號') + '</td><td>' + inp(i, 'area', 70, '㎡') + '</td><td>' + inp(i, 'share', 70, '1') + '</td><td>' + inp(i, 'decl', 70, '元/㎡') + '</td><td>' + inp(i, 'prev', 70, '元/㎡') + '</td><td>' + inp(i, 'prevYM', 56, '103/06') + '</td><td>' + inp(i, 'cpi', 56, lvCpiAuto_(r.prevYM) || '例 112.3') + '</td><td>' + inp(i, 'years', 40, '年') + '</td><td><a href="#" data-lvdel="' + i + '">刪除</a></td></tr>';
   }).join('');
   return '<div class="lvbox noprint"><b>土地增值稅推估</b>（只在畫面上，不會印出；算完按「帶入說明書」才會填進下面的欄位）<br>' +
     '<span class="small">土地謄本：<input type="file" accept="application/pdf" multiple data-lvfile="1"> 讀取面積、公告土地現值、前次移轉現值、取得日期（不讀姓名、住址、統編，也不保存謄本）。<span id="lvMsg" class="err"></span></span>' +
-    '<table class="lvt"><tr><th>地號</th><th>面積㎡</th><th>持分</th><th>公告現值<br>元/㎡</th><th>前次現值<br>元/㎡</th><th>前次年月</th><th>前次當月<br>物價指數</th><th></th></tr>' + rows + '</table>' +
-    '<a href="#" data-lvadd="1">＋新增一筆</a>　<a href="#" data-lvcloud="1">從雲端謄本重新讀取</a>　本次移轉當月物價指數：<input class="lvin" data-lv="g:idxNow" value="' + esc(s.idxNow) + '" style="width:70px">　持有年限：<input class="lvin" data-lv="g:years" value="' + esc(s.years) + '" style="width:44px"> 年　扣除項目（改良費、工程受益費等）：<input class="lvin" data-lv="g:ded" value="' + esc(s.ded) + '" style="width:80px"> 元' +
-    '<div class="small">物價指數請查當地地政局公告的「土地增值稅物價指數表」；沒填就不調整。</div>' +
+    '<table class="lvt"><tr><th>本次<br>出售</th><th>地號</th><th>面積㎡</th><th>持分<br>（本次賣的）</th><th>公告現值<br>元/㎡</th><th>前次現值<br>元/㎡</th><th>前次年月</th><th>物價指數<br>%</th><th>持有<br>年限</th><th></th></tr>' + rows + '</table>' +
+    '<a href="#" data-lvadd="1">＋新增一筆</a>　<a href="#" data-lvcloud="1">從雲端謄本重新讀取</a>　持有年限（每筆沒填時用）：<input class="lvin" data-lv="g:years" value="' + esc(s.years) + '" style="width:44px"> 年　扣除項目（改良費、工程受益費等）：<input class="lvin" data-lv="g:ded" value="' + esc(s.ded) + '" style="width:80px"> 元' +
+    '<div class="small">物價指數：依前次年月自動帶入（灰色字，來自主計總處稅務專用表' + (CPI_TAX ? '，資料月份民國 ' + esc(CPI_TAX.asOf) : '，還沒載入') + '）；本次移轉月份跟資料月份不同、或要照地政局核定的，可以自己填。一塊地有多位所有權人時，只勾這次要賣的人；持分可改成實際出售的比例。</div>' +
     '<div id="lvResult">' + lvResultHtml() + '</div><button type="button" data-lvapply="1">帶入說明書</button></div>';
 }
 function lvPdfText_(file) {
@@ -453,33 +470,39 @@ function lvPdfText_(file) {
           Object.keys(lines).map(Number).sort(function(a, b) { return b - a; }).forEach(function(y) { out.push(lines[y].sort(function(a, b) { return a.x - b.x; }).map(function(i) { return i.s; }).join(' ')); });
         });
       })(n);
-      return p.then(function() { return out.join('\n').normalize('NFKC').replace(/⺠/g, '民').replace(/臺/g, '台'); });
+      return p.then(function() { return out.join('\n').normalize('NFKC').replace(/⺠/g, '民').replace(/臺/g, '台').replace(/\*/g, ''); });   // 謄本的星號（填滿用）一律拿掉，才讀得到「分之」前後的數字
     });
 }
-function lvParse_(text) { // → { rows: [...], years }
+function lvParse_(text) { // → { rows: [...], years }  每一塊地、每一位所有權人各一列（只讀持分、取得日、前次現值，不讀姓名、統編）
   var rows = [], years = '', titles = [], m, re = /([一-龥]+段)\s*0*(\d+)-0*(\d+)\s*地號/g;
   while ((m = re.exec(text))) titles.push({ pos: m.index, label: m[1] + m[2] + (parseInt(m[3], 10) ? '-' + parseInt(m[3], 10) : '') });
   var starts = [], sre = /土地標示部/g; while ((m = sre.exec(text))) starts.push(m.index);
+  var yrsOf = function(y, mo, d) { var now = new Date(), acq = new Date(parseInt(y, 10) + 1911, parseInt(mo, 10) - 1, parseInt(d, 10)); return String(Math.max(0, Math.floor((now - acq) / (365.25 * 86400000) * 10) / 10)); };
   starts.forEach(function(st, i) {
     var blk = text.slice(st, i + 1 < starts.length ? starts[i + 1] : text.length), t = null;
     titles.forEach(function(x) { if (x.pos < st) t = x; });
-    var a = blk.match(/面\s*積\s*[:：]\s*\**\s*([\d,]+(?:\.\d+)?)\s*平方公尺/);
-    var d = blk.match(/(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*公告土地現值\s*[:：]\s*\**\s*([\d,]+(?:\.\d+)?)\s*元/);
-    var p = blk.match(/前次移轉現值或原規定地價\s*[:：]?\s*(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*\**\s*([\d,]+(?:\.\d+)?)\s*元/);
-    var z = blk.match(/使用分區\s*[:：]\s*(\S+)/), c = blk.match(/使用地類別\s*[:：]\s*(\S+)/);
-    var sh = blk.match(/權利範圍\s*[:：]\s*全部\s*\**\s*(\d+)\s*分之\s*(\d+)/) || blk.match(/權利範圍\s*[:：]\s*(\d+)\s*分之\s*(\d+)/);
-    var own = blk.slice(Math.max(0, blk.indexOf('土地所有權部')));
-    var dt = own.match(/原因發生日期\s*[:：]\s*民國\s*(\d+)\s*年\s*(\d+)\s*月\s*(\d+)\s*日/) || own.match(/登記日期\s*[:：]\s*民國\s*(\d+)\s*年\s*(\d+)\s*月\s*(\d+)\s*日/);
-    var row = { label: t ? t.label : '', area: a ? a[1].replace(/,/g, '') : '', decl: d ? d[3].replace(/,/g, '') : '', prev: p ? p[3].replace(/,/g, '') : '',
-      prevYM: p ? p[1] + '/' + ('0' + p[2]).slice(-2) : '', prevIdx: '', share: sh ? (sh[2] + '/' + sh[1]) : '1', zone: (z ? z[1] : '') + (c ? c[1] : '') };
-    if (sh && sh[1] === '1') row.share = '1'; else if (sh) row.share = sh[1] + '/' + sh[2];
-    if (dt && !years) { var now = new Date(), acq = new Date(parseInt(dt[1], 10) + 1911, parseInt(dt[2], 10) - 1, parseInt(dt[3], 10)); years = String(Math.max(0, Math.floor((now - acq) / (365.25 * 86400000) * 10) / 10)); }
-    rows.push(row);
+    var oi = blk.indexOf('土地所有權部'), head = oi >= 0 ? blk.slice(0, oi) : blk, own = oi >= 0 ? blk.slice(oi) : '';
+    var a = head.match(/面\s*積\s*[:：]\s*([\d,]+(?:\.\d+)?)\s*平方公尺/);
+    var d = head.match(/(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*公告土地現值\s*[:：]\s*([\d,]+(?:\.\d+)?)\s*元/);
+    var z = head.match(/使用分區\s*[:：]\s*(\S+)/), c = head.match(/使用地類別\s*[:：]\s*(\S+)/);
+    var base = { label: t ? t.label : '', area: a ? a[1].replace(/,/g, '') : '', decl: d ? d[3].replace(/,/g, '') : '', zone: (z ? z[1] : '') + (c ? c[1] : ''), urban: !c };
+    var ents = own.split(/[（(]\d{4}[）)]\s*登記次序/).slice(1), made = [];
+    if (!ents.length) ents = [own];
+    ents.forEach(function(e, k) {
+      var sh = e.match(/權利範圍\s*[:：]\s*全部\s*(\d+)\s*分之\s*(\d+)/) || e.match(/權利範圍\s*[:：]\s*(\d+)\s*分之\s*(\d+)/);
+      var p = e.match(/前次移轉現值或原規定地價\s*[:：]?\s*(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*([\d,]+(?:\.\d+)?)\s*元/);
+      var dt = e.match(/原因發生日期\s*[:：]\s*民國\s*(\d+)\s*年\s*(\d+)\s*月\s*(\d+)\s*日/) || e.match(/登記日期\s*[:：]\s*民國\s*(\d+)\s*年\s*(\d+)\s*月\s*(\d+)\s*日/);
+      var row = { label: base.label, area: base.area, decl: base.decl, zone: base.zone, urban: base.urban, prev: p ? p[3].replace(/,/g, '') : '', prevYM: p ? p[1] + '/' + ('0' + p[2]).slice(-2) : '', cpi: '',
+        share: sh ? (sh[1] === sh[2] ? '1' : sh[2] + '/' + sh[1]) : '1', ord: ents.length > 1 ? String(k + 1) : '', acq: dt ? (dt[1] + '/' + ('0' + dt[2]).slice(-2)) : '', years: dt ? yrsOf(dt[1], dt[2], dt[3]) : '' };
+      if (dt && !years) years = row.years; made.push(row);
+    });
+    made.forEach(function(r) { r.multi = made.length; r.sel = made.length > 1 ? '0' : '1'; rows.push(r); });
   });
   return { rows: rows, years: years };
 }
 function lvRefreshResult() { var e = document.getElementById('lvResult'); if (e) e.innerHTML = lvResultHtml(); }
 function lvRerender() { var y = window.scrollY; render(); window.scrollTo(0, y); }
+lvCpiLoad_();
 document.addEventListener('input', function(e) {
   var t = e.target; if (!t || !t.getAttribute || !t.getAttribute('data-lv')) return;
   var k = t.getAttribute('data-lv').split(':'), s = lvS();
@@ -488,12 +511,13 @@ document.addEventListener('input', function(e) {
 });
 document.addEventListener('click', function(e) {
   var t = e.target; if (!t || !t.getAttribute) return;
-  if (t.getAttribute('data-lvadd')) { e.preventDefault(); lvS().rows.push({ label: '', area: '', share: '1', decl: '', prev: '', prevYM: '', prevIdx: '' }); setDirty(true); lvRerender(); }
+  if (t.getAttribute('data-lvadd')) { e.preventDefault(); lvS().rows.push({ label: '', area: '', share: '1', decl: '', prev: '', prevYM: '', cpi: '', years: '', sel: '1', urban: true }); setDirty(true); lvRerender(); }
   else if (t.getAttribute('data-lvdel') !== null && t.getAttribute('data-lvdel') !== undefined && t.hasAttribute('data-lvdel')) { e.preventDefault(); lvS().rows.splice(parseInt(t.getAttribute('data-lvdel'), 10), 1); setDirty(true); lvRerender(); }
   else if (t.getAttribute('data-lvcloud')) { e.preventDefault(); lvFromCloud(false); }
   else if (t.getAttribute('data-lvapply')) { var c = lvCalc(); if (!c.used) return; X.ed.lvt1 = lvMoney(c.general); X.ed.lvt2 = lvMoney(c.self); setDirty(true); lvRerender(); }
 });
 document.addEventListener('change', function(e) {
+  var t0 = e.target; if (t0 && t0.getAttribute && t0.getAttribute('data-lvsel') !== null && t0.hasAttribute('data-lvsel')) { var rr = lvS().rows[parseInt(t0.getAttribute('data-lvsel'), 10)]; if (rr) { rr.sel = t0.checked ? '1' : '0'; setDirty(true); lvRerender(); } return; }
   var t = e.target; if (!t || !t.getAttribute || !t.getAttribute('data-lvfile')) return;
   var fs = Array.prototype.slice.call(t.files || []); if (!fs.length) return;
   var msg = document.getElementById('lvMsg'); if (msg) msg.textContent = '讀取中…';
@@ -567,7 +591,7 @@ function deedDetailLoad_() {
   fs.forEach(function(f) {
     p = p.then(function() { return attFetch_(f); }).then(function(file) { return lvPdfText_(file); })
       .then(function(txt) {
-        lvParse_(txt).rows.forEach(function(r) { var k = (r.label || '') + '|' + r.area; if (!seenL[k]) { seenL[k] = 1; land.push(r); } });
+        lvParse_(txt).rows.forEach(function(r) { var k = (r.label || '') + '|' + r.area; if (!seenL[k]) { seenL[k] = 1; land.push(r); } });   // 多位所有權人的地號只列一次
         blParse_(txt).forEach(function(r) { var k = (r.label || '') + '|' + r.total + '|' + r.addr; if (!seenB[k]) { seenB[k] = 1; bld.push(r); } });
       }).catch(function() {});
   });
@@ -608,7 +632,7 @@ function deedGen_(auto) {
     X.ed.deedExtra = deedMerge_(edv('deedExtra', ''), deedDetailText_(d)); setDirty(true); var y = window.scrollY; render(); window.scrollTo(0, y);
   }).catch(function(err) { var m3 = document.getElementById('deedMsg'); if (m3 && !auto) m3.textContent = err.message; });
 }
-function deedAuto_() { if (X.ed.deedExtra !== undefined) return Promise.resolve(); return deedGen_(true); }
+function deedAuto_() { if (String(X.ed.deedExtra || '').trim()) return Promise.resolve(); return deedGen_(true); }   // 空白也要自動產生（以前存成空字串就永遠不產生）
 document.addEventListener('click', function(e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-deedgen')) { e.preventDefault(); deedGen_(false); } });
 function lvFromCloud(auto) { // 從雲端的土地謄本 PDF 帶入土增稅需要的數字
   if (!FILES) return Promise.resolve();

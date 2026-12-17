@@ -1556,6 +1556,10 @@ var FIELD_CONFIG = {
     { wide: true, label: '產業園區名稱', type: 'select-other', required: true, options: [], extraDetailFor: ['區外'], skipOtherOption: true, dynamicParkOptions: true,
       hint: '請選擇所在的產業園區；非產業園區管理局管轄的產業園區請選「區外」\n※工業區土地應用系統\nhttps://land.bip.gov.tw/gis/\n※台灣用地供給與服務資訊網-園區資訊查詢\nhttps://land.bip.gov.tw/supply/Environ/' },
     { label: '詳細地址', type: 'address-detail', required: true, hint: '有兩個以上門牌時，用「；」分開，例如：環工九路7號；環工九路9號' },
+    { label: '產權範圍', type: 'select', options: ['全部', '持分'], required: true, controlsGroup: 'share', showWhen: '持分', hint: '整筆（土地、建物）一起出售選「全部」；共有人只賣自己那一份選「持分」，選了才會出現持分欄位' },
+    { label: '持分比例', type: 'text', required: true, group: 'share', hint: '例：1/2；土地和建物持分不同時分開寫，例：土地1/2、建物1/3' },
+    { label: '全筆土地面積(m²)', type: 'number', required: true, group: 'share', showPing: true, hint: '整筆土地的面積，從謄本或權狀填寫' },
+    { label: '全筆主建物面積(m²)', type: 'number', required: true, group: 'share', showPing: true, hint: '整棟主建物的面積，從謄本或權狀填寫' },
     { label: '土地面積(m²)', type: 'number', required: true, showPing: true },
     { label: '主建物面積(m²)', type: 'number', required: true, showPing: true },
     { label: '附屬建物面積(m²)', type: 'number', required: true, showPing: true },
@@ -4474,7 +4478,7 @@ function collectFormValues_(implausibleDateLabels_) {
     if (!hasPark_ || fieldValues['車位價格'] !== '單獨計算') fieldValues['車位總價'] = '';
   }
   (FIELD_CONFIG[currentType] || []).forEach(function(f) { if (f.group === 'rentOnly' && !isRent_()) fieldValues[f.label] = ''; }); // 押金、租期：只有租賃才存
-  if (isRent_() && (currentType === '土地' || currentType === '房屋')) { fieldValues['產權範圍'] = '全部'; fieldValues['持分比例'] = ''; } // 租賃都是整戶出租
+  if (isRent_() && (currentType === '土地' || currentType === '房屋' || currentType === '廠房')) { fieldValues['產權範圍'] = '全部'; fieldValues['持分比例'] = ''; } // 租賃都是整戶出租
   if (currentType === '房屋') {
     // 成屋不存預售屋欄位、預售屋不存成屋才有的欄位（被隱藏的欄位一律存空白）
     (FIELD_CONFIG['房屋'] || []).forEach(function(f) {
@@ -7357,7 +7361,7 @@ function renderDeedPreview_(messages) {
     });
   });
   // 土地、房屋：所有權人有好幾位時，讓業務勾選賣方（用來判斷是不是持分出售、算持分面積）
-  if (currentType === '房屋' || currentType === '土地') {
+  if (currentType === '房屋' || currentType === '土地' || currentType === '廠房') {
     var owners = [], seen = {};
     deedState_.forEach(function(item) {
       if (currentType === '土地' && item.rec.kind !== 'land') return;
@@ -7381,7 +7385,7 @@ function renderDeedPreview_(messages) {
       var ph = document.createElement('div'); ph.style.fontWeight = '600';
       ph.textContent = isRent_()
         ? '有好幾位所有權人，請勾選這次的出租方：'
-        : currentType === '房屋'
+        : (currentType === '房屋' || currentType === '廠房')
         ? '有好幾位所有權人，請勾選這次的賣方（用來算這一戶的土地持分面積、判斷是不是整戶出售）：'
         : '有好幾位所有權人。只賣其中幾位的持分時，請勾選賣方；全部所有權人一起賣就不用勾：';
       pick.appendChild(ph);
@@ -7471,7 +7475,7 @@ function deedTypeModal_(g, now, el) {
   row.appendChild(b2); row.appendChild(b1); box.appendChild(h); box.appendChild(t); box.appendChild(row); ov.appendChild(box);
   document.addEventListener('keydown', onKey); document.body.appendChild(ov);
 }
-document.querySelectorAll('input[name="typeTab"]').forEach(function(r) { r.addEventListener('change', function() { if (deedState_.length) deedTypeHint_(); }); });
+document.querySelectorAll('input[name="typeTab"]').forEach(function(r) { r.addEventListener('change', function() { if (deedState_.length) { deedTypeHint_(); renderDeedPreview_([]); } }); });   // 115/12/17：換物件種類後重畫預覽，才會出現「勾選賣方（持分）」；先上傳謄本、後從預設的廠房改成土地以前都沒有出現
 // 修改頁（秘書、管理員）：讀這件案件雲端資料夾裡的謄本，判斷種類；跟目前不一樣就提醒，旁邊直接可以更改
 var edTypeSeq_ = 0;
 async function edTypeCheck_() {
@@ -8007,7 +8011,7 @@ function applyDeed_() {
   }
 
   // 3.2 產權範圍、持分比例、全筆面積（土地、房屋）：依謄本上的權利範圍和預覽勾選的賣方判斷
-  if ((currentType === '土地' || currentType === '房屋') && !isRent_() && deedField_('產權範圍') && (lands.length || blds.length)) { // 租賃都是整戶出租，不判斷持分
+  if ((currentType === '土地' || currentType === '房屋' || currentType === '廠房') && !isRent_() && deedField_('產權範圍') && (lands.length || blds.length)) { // 租賃都是整戶出租，不判斷持分
     var sel = deedSelectedSellers_();
     var shareDone = false;
     if (currentType === '土地') {
@@ -8024,6 +8028,36 @@ function applyDeed_() {
           deedSetAuto_('持分比例', sameF ? fracText_(lfr[0].f) : lfr.map(function(x) { return '地號' + x.l.number + '：' + fracText_(x.f); }).join('；'), res);
           deedSetAuto_('全筆土地面積(m²)', String(Math.round(fullArea * 100) / 100), res);
           deedSetAuto_('土地面積(m²)', String(Math.round(shareArea * 100) / 100), res);
+        }
+      }
+    } else if (currentType === '廠房' && (lands.length || blds.length)) {
+      // 廠房：土地、建物一起賣；任一邊是持分就算持分出售。土地面積、主建物面積、附屬建物面積填賣的那部分（115/12/17）
+      var lOwners = {}, fOwners = {};
+      lands.forEach(function(l) { ((l.ownership && l.ownership.entries) || []).forEach(function(e) { lOwners[deedOwnerKey_(e)] = true; }); });
+      blds.forEach(function(b) { ((b.ownership && b.ownership.entries) || []).forEach(function(e) { fOwners[deedOwnerKey_(e)] = true; }); });
+      var selAny = Object.keys(sel).length > 0;
+      var lf2 = lands.map(function(l) { return { l: l, f: deedOwnerFrac_(l, selAny ? sel : lOwners) }; });
+      var bf2 = blds.map(function(b) { return { b: b, f: deedOwnerFrac_(b, selAny ? sel : fOwners) }; });
+      if (lf2.every(function(x) { return x.f; }) && bf2.every(function(x) { return x.f; })) {
+        shareDone = true;
+        if (lf2.every(function(x) { return fracIsOne_(x.f); }) && bf2.every(function(x) { return fracIsOne_(x.f); })) {
+          deedSetAuto_('產權範圍', '全部', res);
+        } else {
+          var fullL2 = 0, shareL2 = 0, fullB2 = 0, shareB2 = 0, shareAtt2 = 0;
+          lf2.forEach(function(x) { fullL2 += x.l.areaM2 || 0; shareL2 += (x.l.areaM2 || 0) * x.f.n / x.f.d; });
+          bf2.forEach(function(x) { var r = x.f.n / x.f.d; fullB2 += x.b.totalAreaM2 || 0; shareB2 += (x.b.totalAreaM2 || 0) * r; shareAtt2 += (x.b.attachedAreaM2 || 0) * r; });
+          var lt2 = lf2.length ? lf2.map(function(x) { return fracText_(x.f); }).filter(function(v, i, a) { return a.indexOf(v) === i; }) : [];
+          var bt2 = bf2.length ? bf2.map(function(x) { return fracText_(x.f); }).filter(function(v, i, a) { return a.indexOf(v) === i; }) : [];
+          var ratioTxt = '';
+          if (lt2.length === 1 && bt2.length === 1 && lt2[0] === bt2[0]) ratioTxt = lt2[0];
+          else if (!bt2.length) ratioTxt = lt2.length === 1 ? lt2[0] : lf2.map(function(x) { return '地號' + x.l.number + '：' + fracText_(x.f); }).join('；');
+          else if (!lt2.length) ratioTxt = bt2.length === 1 ? bt2[0] : bf2.map(function(x) { return '建號' + x.b.number + '：' + fracText_(x.f); }).join('；');
+          else ratioTxt = '土地' + (lt2.length === 1 ? lt2[0] : lt2.join('、')) + '、建物' + (bt2.length === 1 ? bt2[0] : bt2.join('、'));
+          deedSetAuto_('產權範圍', '持分', res);
+          deedSetAuto_('持分比例', ratioTxt, res);
+          if (lands.length) { deedSetAuto_('全筆土地面積(m²)', String(Math.round(fullL2 * 100) / 100), res); deedSetAuto_('土地面積(m²)', String(Math.round(shareL2 * 100) / 100), res); }
+          if (blds.length) { deedSetAuto_('全筆主建物面積(m²)', String(Math.round(fullB2 * 100) / 100), res); deedSetAuto_('主建物面積(m²)', String(Math.round(shareB2 * 100) / 100), res); deedSetAuto_('附屬建物面積(m²)', String(Math.round(shareAtt2 * 100) / 100), res); }
+          res.notes.push('這件是持分出售（' + ratioTxt + '），土地面積、主建物面積、附屬建物面積都已算成賣的那部分，請確認');
         }
       }
     } else if (blds.length) {
