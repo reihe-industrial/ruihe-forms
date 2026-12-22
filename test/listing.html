@@ -2550,7 +2550,7 @@ function hbpNearBlock_(list, st, picked, input, showSel) {   // 視窗最上面�
       if (!geo || !Object.keys(geo).length) return;
       var capKey = isH ? '醫療機構' : null, cap = capKey ? HBP_CAP_[capKey] : 0;
       var near = hbpNearest_(geo, st.kind, pt, 40), seen = {};
-      near = near.filter(function(x) { if (seen[x.name] || (cap && x.m > cap)) return false; seen[x.name] = 1; return true; }).slice(0, isH ? 6 : 8);
+      near = near.filter(function(x) { if (seen[x.name] || (cap && x.m > cap)) return false; seen[x.name] = 1; return true; }).slice(0, isH ? 6 : 6);
       if (near.length) {
         var h = document.createElement('div'); h.className = 'hbp-grp'; h.style.color = 'var(--brand-dark)'; h.textContent = '離物件最近（直線距離，正在算開車距離…）';
         var box = document.createElement('div'); box.className = 'hbp-chips';
@@ -2566,15 +2566,13 @@ function hbpNearBlock_(list, st, picked, input, showSel) {   // 視窗最上面�
         };
         near.forEach(mk);
         holder.appendChild(h); holder.appendChild(box);
-        // 再向後端要實際開車距離，回來後換成開車距離並重新排序；失敗就維持直線距離
-        hbpDrive_(pt, near.map(function(x) { return x.g; })).then(function(rs) {
+        // 再向後端要實際開車距離：每批回來就先換掉那幾個名稱後面的數字，全部回來再重新排序；失敗就維持直線距離
+        var shown = function(x) { x.ch.textContent = x.name + '・' + (x.dm != null ? '開車' + hbpDistText_(x.dm) + '、約' + Math.max(1, Math.round(x.dt / 60)) + '分鐘' : '直線' + hbpDistText_(x.m)); };
+        hbpDrive_(pt, near.map(function(x) { return x.g; }), function(st, rows) {
+          rows.forEach(function(r, k) { var x = near[st + k]; if (x && r && isFinite(r.m)) { x.dm = r.m; x.dt = r.s; shown(x); } });
+        }).then(function(rs) {
           if (!rs) { h.textContent = '離物件最近（直線距離）'; return; }
-          var ok = 0;
-          near.forEach(function(x, i) { var r = rs[i]; if (r && isFinite(r.m)) { x.dm = r.m; x.dt = r.s; ok++; } });
-          if (!ok) { h.textContent = '離物件最近（直線距離）'; return; }
-          near.forEach(function(x) {
-            x.ch.textContent = x.name + '・' + (x.dm != null ? '開車' + hbpDistText_(x.dm) + '、約' + Math.max(1, Math.round(x.dt / 60)) + '分鐘' : '直線' + hbpDistText_(x.m) + '（沒算到開車）');
-          });
+          near.forEach(function(x, i) { var r = rs[i]; if (r && isFinite(r.m)) { x.dm = r.m; x.dt = r.s; } shown(x); });
           near.slice().sort(function(a, b) { return (a.dm != null ? a.dm : 1e9) - (b.dm != null ? b.dm : 1e9); }).forEach(function(x) { box.appendChild(x.ch); });
           h.textContent = '離物件最近（開車距離，依目前路況）';
         });
@@ -2693,13 +2691,19 @@ function hbpObjPoint_() {   // → Promise<[lat,lng] | null>：先用地圖選�
   return runServer('geocodeAddress', lg.name, lg.code, addr).then(function(r) { return (hbpGeocache_[addr] = (r && isFinite(r.lat) ? [r.lat, r.lng] : null)); }).catch(function() { return (hbpGeocache_[addr] = null); });
 }
 var hbpDriveCache_ = {};
-function hbpDrive_(pt, dests) {   // → Promise<[{m, s}|null,...] | null>：向後端要開車距離（公尺、秒）；同一組位置只問一次
+function hbpDrive_(pt, dests, onPart) {   // → Promise<[{m, s}|null,...] | null>：向後端要開車距離（公尺、秒）；每 2 個目的地一個請求、同時送出（比一個一個算快），每批回來就呼叫 onPart(起始位置, 結果)；同一組位置只問一次
   var lg = sharedLoginGet_(); if (!lg) return Promise.resolve(null);
   var key = pt.join(',') + '>' + dests.map(function(d) { return d.join(','); }).join(';');
-  if (hbpDriveCache_[key]) return Promise.resolve(hbpDriveCache_[key]);
-  return runServer('drivingDistances', lg.name, lg.code, pt, dests).then(function(r) {
-    return (hbpDriveCache_[key] = (r && r.rows) || null);
-  }).catch(function() { return null; });
+  if (hbpDriveCache_[key]) { if (onPart) onPart(0, hbpDriveCache_[key]); return Promise.resolve(hbpDriveCache_[key]); }
+  var all = new Array(dests.length), any = false, jobs = [];
+  for (var i = 0; i < dests.length; i += 2) (function(st) {
+    jobs.push(runServer('drivingDistances', lg.name, lg.code, pt, dests.slice(st, st + 2)).then(function(r) {
+      var rows = (r && r.rows) || [];
+      rows.forEach(function(x, k) { all[st + k] = x; if (x) any = true; });
+      if (onPart) onPart(st, rows);
+    }).catch(function() {}));
+  })(i);
+  return Promise.all(jobs).then(function() { if (!any) return null; for (var k = 0; k < all.length; k++) if (all[k] === undefined) all[k] = null; return (hbpDriveCache_[key] = all); });
 }
 function hbpNearest_(geo, kind, pt, n) {   // → [{name, town, m}]
   return hbpItems_(kind).map(function(x) {
