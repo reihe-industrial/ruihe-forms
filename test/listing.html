@@ -2536,27 +2536,46 @@ function hbpEnsureModal_() {
   document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && ov.style.display !== 'none') close(); });
   hbpModal_ = ov; return ov;
 }
-function hbpNearBlock_(list, st, picked, input, showSel) {   // 視窗最上面：離物件最近的學校（有座標才有）
-  if (!/^S/.test(st.kind)) return;
+function hbpNearBlock_(list, st, picked, input, showSel) {   // 視窗最上面：離物件最近的學校、醫療機構（有座標才有）；下面各區的名稱也標上距離、由近到遠
+  if (!/^[SH]/.test(st.kind)) return;
+  var isH = st.kind === 'H';
   var holder = document.createElement('div'); list.appendChild(holder);
   hbpObjPoint_().then(function(pt) {
-    if (!pt) return;
+    if (!pt) {
+      var tip = document.createElement('div'); tip.className = 'hbp-empty'; tip.style.cssText = 'padding:4px 0 8px;text-align:left';
+      tip.textContent = '還沒有物件位置，所以看不到距離：先在地圖上點座標，或把案件坐落、詳細地址填完整。';
+      holder.appendChild(tip); return;
+    }
     return hbpGeoLoad_().then(function(geo) {
       if (!geo || !Object.keys(geo).length) return;
-      var near = hbpNearest_(geo, st.kind, pt, 8); if (!near.length) return;
-      var h = document.createElement('div'); h.className = 'hbp-grp'; h.style.color = 'var(--brand-dark)'; h.textContent = '離物件最近（直線距離）';
-      var box = document.createElement('div'); box.className = 'hbp-chips';
-      near.forEach(function(x) {
-        var ch = document.createElement('span'); ch.className = 'hbp-chip' + (hbpSplit_(input.value).indexOf(x.name) !== -1 ? ' on' : ''); ch.textContent = x.name + '・' + hbpDistText_(x.m);
-        ch.onclick = function() {
-          var cur = hbpSplit_(input.value), i = cur.indexOf(x.name);
-          if (i === -1) cur.push(x.name); else cur.splice(i, 1);
-          input.value = cur.join('、'); input.dispatchEvent(new Event('input', { bubbles: true }));
-          ch.classList.toggle('on'); showSel();
-        };
-        box.appendChild(ch);
+      var capKey = isH ? '醫療機構' : null, cap = capKey ? HBP_CAP_[capKey] : 0;
+      var near = hbpNearest_(geo, st.kind, pt, 40), seen = {};
+      near = near.filter(function(x) { if (seen[x.name] || (cap && x.m > cap)) return false; seen[x.name] = 1; return true; }).slice(0, isH ? 6 : 8);
+      if (near.length) {
+        var h = document.createElement('div'); h.className = 'hbp-grp'; h.style.color = 'var(--brand-dark)'; h.textContent = '離物件最近（直線距離）';
+        var box = document.createElement('div'); box.className = 'hbp-chips';
+        near.forEach(function(x) {
+          var ch = document.createElement('span'); ch.className = 'hbp-chip' + (hbpSplit_(input.value).indexOf(x.name) !== -1 ? ' on' : ''); ch.textContent = x.name + '・' + hbpDistText_(x.m);
+          ch.onclick = function() {
+            var cur = hbpSplit_(input.value), i = cur.indexOf(x.name);
+            if (i === -1) cur.push(x.name); else cur.splice(i, 1);
+            input.value = cur.join('、'); input.dispatchEvent(new Event('input', { bubbles: true }));
+            ch.classList.toggle('on'); showSel();
+          };
+          box.appendChild(ch);
+        });
+        holder.appendChild(h); holder.appendChild(box);
+      }
+      // 下面「本區／鄰近」的名稱：標上距離，並由近到遠排；找不到座標的排最後
+      list.querySelectorAll('.hbp-chips').forEach(function(bx) {
+        var chs = Array.prototype.slice.call(bx.querySelectorAll('.hbp-chip[data-k]')); if (!chs.length) return;
+        chs.forEach(function(ch) {
+          var g = geo[ch.getAttribute('data-k')];
+          ch._m = g ? hbpDist_(pt, g) : Infinity;
+          ch.textContent = ch.getAttribute('data-n') + (g ? '・' + hbpDistText_(ch._m) : '・沒有定位');
+        });
+        chs.sort(function(a, b) { return a._m - b._m; }).forEach(function(ch) { bx.appendChild(ch); });
       });
-      holder.appendChild(h); holder.appendChild(box);
     });
   });
 }
@@ -2594,6 +2613,7 @@ function hbpRender_() {
     var box = document.createElement('div'); box.className = 'hbp-chips';
     names.forEach(function(n) {
       var ch = document.createElement('span'); ch.className = 'hbp-chip' + (picked.indexOf(n) !== -1 ? ' on' : ''); ch.textContent = n;
+      ch.setAttribute('data-n', n); ch.setAttribute('data-k', c + '|' + g[0] + '|' + n);
       ch.onclick = function() {
         var cur = hbpSplit_(input.value), i = cur.indexOf(n);
         if (i === -1) cur.push(n); else cur.splice(i, 1);
