@@ -6150,6 +6150,35 @@ function editQuickOpen_(c, row, qbtn) {
   document.body.appendChild(ov);
   editPrefetchStart_(c.key);
 }
+// 快速改：改「總價」會自動算「單價」、改「單價」會自動算「總價」（115/12/22）
+// 面積用目前（打開時）的總價÷單價反推，所以只要這件原本兩個都有填，就能換算；單位沿用原本的單位。
+function quickPriceParse_(text, isUnit, rs) {
+  var m = String(text == null ? '' : text).replace(/,/g, '').match(/^\s*(-?\d+(?:\.\d+)?)\s*(億|萬\/月|萬\/坪|萬|元\/坪\/月|元\/坪|元\/月|元)?\s*$/);
+  if (!m) return null;
+  var unit = m[2] || (isUnit ? (rs === '租' ? '元/坪/月' : '萬/坪') : (rs === '租' ? '萬/月' : '萬'));
+  var yuan = (isUnit ? PER_PING_UNIT_YUAN_ : TOTAL_UNIT_YUAN_)[unit];
+  if (!yuan) return null;
+  return { n: parseFloat(m[1]), unit: unit, yuan: yuan, bare: !m[2] };
+}
+function quickPriceSync_(d, els, driver, rs, finished) {
+  var tEl = els['總價'], uEl = els['單價']; if (!tEl || !uEl) return;
+  var oT = quickPriceParse_(d.base['總價'], false, rs), oU = quickPriceParse_(d.base['單價'], true, rs);
+  var dEl = driver === '總價' ? tEl : uEl, oEl = driver === '總價' ? uEl : tEl, oldD = driver === '總價' ? oT : oU, oldO = driver === '總價' ? oU : oT;
+  var nv = quickPriceParse_(dEl.value, driver === '單價', rs);
+  if (!nv) return;
+  if (finished && nv.bare && oldD) { dEl.value = dEl.value.trim() + oldD.unit; d.vals[driver] = dEl.value; nv.unit = oldD.unit; nv.yuan = oldD.yuan; }
+  else if (nv.bare && oldD) { nv.unit = oldD.unit; nv.yuan = oldD.yuan; }
+  if (!oT || !oU || !(oT.n > 0) || !(oU.n > 0)) return;
+  var ping = oT.n * oT.yuan / (oU.n * oU.yuan);   // 面積（坪）
+  if (!(ping > 0)) return;
+  var cur = quickPriceParse_(oEl.value, driver === '總價', rs) || oldO;   // 被算的那格用目前的單位
+  var unit = cur.unit, yuan = cur.yuan, out;
+  if (driver === '總價') out = nv.n * nv.yuan / ping / yuan;
+  else out = nv.n * nv.yuan * ping / yuan;
+  if (!isFinite(out) || out <= 0) return;
+  var txt = formatPriceNumber_(out, unit) + unit;
+  oEl.value = txt; d.vals[driver === '總價' ? '單價' : '總價'] = txt;
+}
 function editQuickPanel_(c, row, qbtn) {
   var d = editQuickDraft_[c.key];
   var panel = document.createElement('div'); panel.className = 'quick-panel';
@@ -6157,6 +6186,7 @@ function editQuickPanel_(c, row, qbtn) {
   var cur = function(l) { return d.vals[l] !== undefined ? d.vals[l] : (d.base[l] || ''); };
   var status = function() { return cur('案件狀態') || '銷售中'; };
   var syncSt = function() { var on = status() !== '銷售中'; stFields.forEach(function(el) { el.style.display = on ? '' : 'none'; }); };
+  var els = {};
   EDIT_QUICK_SPEC_.forEach(function(sp) {
     if (!Object.prototype.hasOwnProperty.call(d.base, sp.label)) return;
     if (sp.only && c.rs && c.rs !== sp.only) return; // 售案不顯示租案才有的欄位（押金、租期），租案不顯示售案才有的（底價）
@@ -6180,10 +6210,12 @@ function editQuickPanel_(c, row, qbtn) {
       if (sp.hint) el.placeholder = (sp.hintBy && c.rs && sp.hintBy[c.rs]) || sp.hint;
     }
     var isDateInput = sp.kind === 'date' && el.type === 'date';
-    var onChange = function() {
+    els[sp.label] = el;
+    var onChange = function(ev) {
       var v = isDateInput ? editIsoToRoc_(el.value) : el.value;
       d.vals[sp.label] = v;
       if (sp.kind === 'status') syncSt();
+      if (sp.label === '總價' || sp.label === '單價') quickPriceSync_(d, els, sp.label, c.rs, !!(ev && ev.type === 'change'));
     };
     el.addEventListener('input', onChange); el.addEventListener('change', onChange);
     wrap.appendChild(el);
