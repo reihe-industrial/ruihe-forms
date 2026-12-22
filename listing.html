@@ -520,7 +520,7 @@
   </nav>
   <script src="lib/outputs.js?v=20261130"></script>
 <script src="lib/match.js?v=20261130"></script>
-  <script src="lib/clouddraft.js?v=20261109a"></script>
+  <script src="lib/clouddraft.js?v=20261222b"></script>
 <script>
   (function() {
     var page = location.pathname.split('/').pop();
@@ -616,6 +616,7 @@
       <div id="ccList"><div class="hint">讀取中…</div></div>
     </div>
 
+    <div id="draftAdminBox" style="display:none; background:#f3f7f4; border:1px solid #bcd0c4; border-radius:10px; padding:10px 14px; margin-bottom:16px; font-size:14px;"></div>
     <div id="draftBanner" style="display:none; background:#fff8e1; border:1px solid #e0c341; border-radius:10px; padding:14px; margin-bottom:16px; font-size:14px; color:#5a4a00;">
 
     </div>
@@ -4179,6 +4180,7 @@ function draftBannerShow_() {
   return draftsBannerRender_(function(d) { restoreDraft_(d); }, function() { pendingDraft_ = null; if (!typeChosen_) askTypeIfNeeded_(); }, '開始填新的物件');
 }
 if (!EDIT_MODE && draftBannerShow_()) pendingDraft_ = true;
+if (!EDIT_MODE) DRAFTS_.adminBox(document.getElementById('draftAdminBox'), function(d) { var ta = document.getElementById('typeAsk'); if (ta) ta.hidden = true; pendingDraft_ = true; restoreDraft_(d); });
 askTypeIfNeeded_();
 // 115/11/09：雲端草稿讀到之後再更新一次清單（還沒開始填、也還沒選草稿才更新）
 document.getElementById('listingForm').addEventListener('input', function() { formTouched_ = true; }, true);
