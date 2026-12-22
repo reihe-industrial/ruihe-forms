@@ -2552,19 +2552,32 @@ function hbpNearBlock_(list, st, picked, input, showSel) {   // 視窗最上面�
       var near = hbpNearest_(geo, st.kind, pt, 40), seen = {};
       near = near.filter(function(x) { if (seen[x.name] || (cap && x.m > cap)) return false; seen[x.name] = 1; return true; }).slice(0, isH ? 6 : 8);
       if (near.length) {
-        var h = document.createElement('div'); h.className = 'hbp-grp'; h.style.color = 'var(--brand-dark)'; h.textContent = '離物件最近（直線距離）';
+        var h = document.createElement('div'); h.className = 'hbp-grp'; h.style.color = 'var(--brand-dark)'; h.textContent = '離物件最近（直線距離，正在算開車距離…）';
         var box = document.createElement('div'); box.className = 'hbp-chips';
-        near.forEach(function(x) {
-          var ch = document.createElement('span'); ch.className = 'hbp-chip' + (hbpSplit_(input.value).indexOf(x.name) !== -1 ? ' on' : ''); ch.textContent = x.name + '・' + hbpDistText_(x.m);
+        var mk = function(x) {
+          var ch = document.createElement('span'); ch.className = 'hbp-chip' + (hbpSplit_(input.value).indexOf(x.name) !== -1 ? ' on' : ''); ch.textContent = x.name + '・直線' + hbpDistText_(x.m);
           ch.onclick = function() {
             var cur = hbpSplit_(input.value), i = cur.indexOf(x.name);
             if (i === -1) cur.push(x.name); else cur.splice(i, 1);
             input.value = cur.join('、'); input.dispatchEvent(new Event('input', { bubbles: true }));
             ch.classList.toggle('on'); showSel();
           };
-          box.appendChild(ch);
-        });
+          x.ch = ch; box.appendChild(ch);
+        };
+        near.forEach(mk);
         holder.appendChild(h); holder.appendChild(box);
+        // 再向後端要實際開車距離，回來後換成開車距離並重新排序；失敗就維持直線距離
+        hbpDrive_(pt, near.map(function(x) { return x.g; })).then(function(rs) {
+          if (!rs) { h.textContent = '離物件最近（直線距離）'; return; }
+          var ok = 0;
+          near.forEach(function(x, i) { var r = rs[i]; if (r && isFinite(r.m)) { x.dm = r.m; x.dt = r.s; ok++; } });
+          if (!ok) { h.textContent = '離物件最近（直線距離）'; return; }
+          near.forEach(function(x) {
+            x.ch.textContent = x.name + '・' + (x.dm != null ? '開車' + hbpDistText_(x.dm) + '、約' + Math.max(1, Math.round(x.dt / 60)) + '分鐘' : '直線' + hbpDistText_(x.m) + '（沒算到開車）');
+          });
+          near.slice().sort(function(a, b) { return (a.dm != null ? a.dm : 1e9) - (b.dm != null ? b.dm : 1e9); }).forEach(function(x) { box.appendChild(x.ch); });
+          h.textContent = '離物件最近（開車距離，依目前路況）';
+        });
       }
       // 下面「本區／鄰近」的名稱：標上距離，並由近到遠排；找不到座標的排最後
       list.querySelectorAll('.hbp-chips').forEach(function(bx) {
@@ -2572,7 +2585,7 @@ function hbpNearBlock_(list, st, picked, input, showSel) {   // 視窗最上面�
         chs.forEach(function(ch) {
           var g = geo[ch.getAttribute('data-k')];
           ch._m = g ? hbpDist_(pt, g) : Infinity;
-          ch.textContent = ch.getAttribute('data-n') + (g ? '・' + hbpDistText_(ch._m) : '・沒有定位');
+          ch.textContent = ch.getAttribute('data-n') + (g ? '・直線' + hbpDistText_(ch._m) : '・沒有定位');
         });
         chs.sort(function(a, b) { return a._m - b._m; }).forEach(function(ch) { bx.appendChild(ch); });
       });
@@ -2679,10 +2692,19 @@ function hbpObjPoint_() {   // → Promise<[lat,lng] | null>：先用地圖選�
   var lg = sharedLoginGet_(); if (!lg) return Promise.resolve(null);
   return runServer('geocodeAddress', lg.name, lg.code, addr).then(function(r) { return (hbpGeocache_[addr] = (r && isFinite(r.lat) ? [r.lat, r.lng] : null)); }).catch(function() { return (hbpGeocache_[addr] = null); });
 }
+var hbpDriveCache_ = {};
+function hbpDrive_(pt, dests) {   // → Promise<[{m, s}|null,...] | null>：向後端要開車距離（公尺、秒）；同一組位置只問一次
+  var lg = sharedLoginGet_(); if (!lg) return Promise.resolve(null);
+  var key = pt.join(',') + '>' + dests.map(function(d) { return d.join(','); }).join(';');
+  if (hbpDriveCache_[key]) return Promise.resolve(hbpDriveCache_[key]);
+  return runServer('drivingDistances', lg.name, lg.code, pt, dests).then(function(r) {
+    return (hbpDriveCache_[key] = (r && r.rows) || null);
+  }).catch(function() { return null; });
+}
 function hbpNearest_(geo, kind, pt, n) {   // → [{name, town, m}]
   return hbpItems_(kind).map(function(x) {
     var g = geo[x[0] + '|' + x[1] + '|' + x[2]];
-    return g ? { name: x[2], town: x[1], m: hbpDist_(pt, g) } : null;
+    return g ? { name: x[2], town: x[1], m: hbpDist_(pt, g), g: g } : null;
   }).filter(Boolean).sort(function(a, b) { return a.m - b.m; }).slice(0, n);
 }
 var HBP_CAP_ = { '小學': 8000, '國中': 10000, '高中': 15000, '大學': 30000, '醫療機構': 20000 };
