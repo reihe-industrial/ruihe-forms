@@ -1596,8 +1596,6 @@ var FIELD_CONFIG = {
     { label: '太陽光電發電設備', type: 'select', options: ['是', '否'], required: true, subForm: 'solar', onlyForEntrust: true, hint: '本標的或社區是否有設置太陽光電發電設備。契約類型是「委託」才需要填\n※太陽光電發電設備查詢\nhttps://public.revo.org.tw/GraphicWeb' },
     { label: '半徑300公尺是否有嫌惡設施', type: 'checkbox-other', required: true, noneExclusive: '無', options: ['無','殯儀館','火化場','公墓','靈骨塔','葬儀社','私人墳墓','寺廟','神壇','垃圾場','垃圾掩埋場','焚化爐','資源回收場','汙水處理廠','畜牧業','高壓電塔','變電所','基地台','加油站','瓦斯行','瓦斯槽','飛機場','高架道路','夜市','KTV','遊樂場','特種行業','醫院','警察局','消防隊','監獄','看守所','中途之家','儲能廠'],
       hint: '沒有請勾「無」；查詢：https://www.map.com.tw/' },
-    { label: '特色說明', type: 'textarea', required: true,
-      hint: '除不動產說明書外，此說明也會放置在網路上，添加此項有助於客戶搜尋物件、了解物件、提升詢問及購買意願，快為您的物件添上豐富的特色說明吧！(如: 工業區生活機能高、出入方便免倒車/貨櫃車迴轉空間大、近交流道/學校/市場/高鐵站、屋況佳、鋼骨結構、大面寬/前後有路、獨棟行政大樓/適合企業總部、可分割、角地、體地無汙染整治公告......等。)' },
     { label: '取得原因', type: 'textarea', hint: '例如：買賣、第一次登記、繼承；各筆不同請分開寫，例如：地號 375：買賣；建號 595：第一次登記' },
     { label: '所有權人及持分', type: 'textarea', hint: '例如：地號 375：王小明（A123*****4）全部；建號 595：李小華（B220*****1）2分之1，持分面積 60.5㎡（18.3坪）' },
     { label: '他項權利', type: 'textarea', hint: '例如：最高限額抵押權，○○銀行，擔保債權總金額新台幣1,000萬元；有查封、假扣押等限制登記也請寫上' },
@@ -1613,14 +1611,16 @@ var FIELD_CONFIG = {
     { label: '車位說明', type: 'text', group: 'parking', required: true },
     { label: '車位價格', type: 'select', options: ['含在總價內','單獨計算'], group: 'parking', controlsGroup: 'parkingPrice', showWhen: '單獨計算', hint: '車位有另外計價選「單獨計算」，上面「總價」就填不含車位的價格；車位價格已經算在總價裡就選「含在總價內」' },
     { label: '車位總價', type: 'price', group: 'parkingPrice', required: true, hint: '填整個車位（所有車位合計）的價格，數字加單位。範例：300 萬；租賃範例：3000 元/月' },
-    { label: '小學(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
-    { label: '國中(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
-    { label: '高中(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
-    { label: '大學(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
-    { label: '市場購物(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
-    { label: '公園綠地(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
-    { label: '醫療機構(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
-    { label: '鄰近交通(廠房)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '小學(廠房)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '國中(廠房)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '高中(廠房)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '大學(廠房)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '市場購物(廠房)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '公園綠地(廠房)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '醫療機構(廠房)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '鄰近交通(廠房)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '特色說明', type: 'textarea', required: true,
+      hint: '除不動產說明書外，此說明也會放置在網路上，添加此項有助於客戶搜尋物件、了解物件、提升詢問及購買意願，快為您的物件添上豐富的特色說明吧！(如: 工業區生活機能高、出入方便免倒車/貨櫃車迴轉空間大、近交流道/學校/市場/高鐵站、屋況佳、鋼骨結構、大面寬/前後有路、獨棟行政大樓/適合企業總部、可分割、角地、體地無汙染整治公告......等。)' },
   ],
   '土地': [
     { label: '案名', type: 'text', required: true, maxlength: 15, hint: '最多15字' },
@@ -1657,22 +1657,22 @@ var FIELD_CONFIG = {
     { label: '土地朝向(土地)', type: 'select', options: DIRECTIONS.concat(['待查']), required: true }, // 115/11/16：沒有臨路的土地很難判斷朝向，可以先選「待查」
     { label: '半徑300公尺是否有嫌惡設施', type: 'checkbox-other', required: true, noneExclusive: '無', options: ['無','殯儀館','火化場','公墓','靈骨塔','葬儀社','私人墳墓','寺廟','神壇','垃圾場','垃圾掩埋場','焚化爐','資源回收場','汙水處理廠','畜牧業','高壓電塔','變電所','基地台','加油站','瓦斯行','瓦斯槽','飛機場','高架道路','夜市','KTV','遊樂場','特種行業','醫院','警察局','消防隊','監獄','看守所','中途之家','儲能廠'],
       hint: '沒有請勾「無」；查詢：https://www.map.com.tw/' },
-    { label: '特色說明', type: 'textarea', required: true,
-      hint: '除不動產說明書外，此說明也會放置在網路上，添加此項有助於客戶搜尋物件、了解物件、提升詢問及購買意願，快為您的物件添上豐富的特色說明吧！' },
     { label: '取得原因', type: 'textarea', hint: '例如：買賣、第一次登記、繼承；各筆不同請分開寫，例如：地號 375：買賣；建號 595：第一次登記' },
     { label: '所有權人及持分', type: 'textarea', hint: '例如：地號 375：王小明（A123*****4）全部；建號 595：李小華（B220*****1）2分之1，持分面積 60.5㎡（18.3坪）' },
     { label: '他項權利', type: 'textarea', hint: '例如：最高限額抵押權，○○銀行，擔保債權總金額新台幣1,000萬元；有查封、假扣押等限制登記也請寫上' },
     { label: '其他備註說明', type: 'textarea', hint: '如產權、帶看注意事項等' },
     { label: '周圍環境其他說明(土地)', type: 'textarea', required: true,
       hint: '如：土地為凶宅、鄰地為高汙染行業、附近有公告汙染場址、土地位於斷層帶等\n※土地汙染查詢\nhttps://sgw.moenv.gov.tw/SgwSiteInfo/SituationMap/\n※土地參考資訊檔查詢\nhttps://moiref.moi.gov.tw/pubref/\n※地質敏感查詢\nhttps://eland.nlma.gov.tw/seportal (正式申調平台)\nhttps://gsa.gsmma.gov.tw/gwh/gsb97-1/sys_2014b_pg/index.cfm (地質敏感區查詢系統)\nhttps://dmap.ncdr.nat.gov.tw/1109/map/ (3D潛勢地圖)' },
-    { label: '小學(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
-    { label: '國中(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
-    { label: '高中(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
-    { label: '大學(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
-    { label: '市場購物(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
-    { label: '公園綠地(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
-    { label: '醫療機構(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
-    { label: '鄰近交通(土地)', type: 'text', secOnly: true, hint: '拋轉用；有多個用頓號「、」分開' },
+    { label: '小學(土地)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '國中(土地)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '高中(土地)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '大學(土地)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '市場購物(土地)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '公園綠地(土地)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '醫療機構(土地)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '鄰近交通(土地)', type: 'text', nearInfo: true, hint: '有多個用頓號「、」分開' },
+    { label: '特色說明', type: 'textarea', required: true,
+      hint: '除不動產說明書外，此說明也會放置在網路上，添加此項有助於客戶搜尋物件、了解物件、提升詢問及購買意願，快為您的物件添上豐富的特色說明吧！' },
   ],
   '房屋': [
     { label: '房屋類別', type: 'select', options: ['成屋', '預售屋'], required: true, hint: '預售屋沒有謄本，請依契約填寫' },
@@ -1764,12 +1764,12 @@ var FIELD_CONFIG = {
     { label: '太陽光電發電設備', type: 'select', options: ['是', '否'], required: true, subForm: 'solar', onlyForEntrust: true, hint: '本標的或社區是否有設置太陽光電發電設備。契約類型是「委託」才需要填\n※太陽光電發電設備查詢\nhttps://public.revo.org.tw/GraphicWeb' },
     { label: '半徑300公尺是否有嫌惡設施', type: 'checkbox-other', required: true, noneExclusive: '無', options: ['無','殯儀館','火化場','公墓','靈骨塔','葬儀社','私人墳墓','寺廟','神壇','垃圾場','垃圾掩埋場','焚化爐','資源回收場','汙水處理廠','畜牧業','高壓電塔','變電所','基地台','加油站','瓦斯行','瓦斯槽','飛機場','高架道路','夜市','KTV','遊樂場','特種行業','醫院','警察局','消防隊','監獄','看守所','中途之家','儲能廠'],
       hint: '沒有請勾「無」；查詢：https://www.map.com.tw/' },
-    { label: '特色說明', type: 'textarea', required: true,
-      hint: '除不動產說明書外，此說明也會放置在網路上，添加此項有助於客戶搜尋物件、了解物件、提升詢問及購買意願，快為您的物件添上豐富的特色說明吧！' },
     { label: '取得原因', type: 'textarea', hint: '例如：買賣、第一次登記、繼承；各筆不同請分開寫，例如：地號 375：買賣；建號 595：第一次登記', group: 'existingHouse' },
     { label: '所有權人及持分', type: 'textarea', hint: '例如：地號 375：王小明（A123*****4）全部；建號 595：李小華（B220*****1）2分之1，持分面積 60.5㎡（18.3坪）', group: 'existingHouse' },
     { label: '他項權利', type: 'textarea', hint: '例如：最高限額抵押權，○○銀行，擔保債權總金額新台幣1,000萬元；有查封、假扣押等限制登記也請寫上', group: 'existingHouse' },
     { label: '其他備註說明', type: 'textarea', hint: '如產權、帶看注意事項等' },
+    { label: '特色說明', type: 'textarea', required: true,
+      hint: '除不動產說明書外，此說明也會放置在網路上，添加此項有助於客戶搜尋物件、了解物件、提升詢問及購買意願，快為您的物件添上豐富的特色說明吧！' },
   ],
 };
 
@@ -2720,49 +2720,86 @@ function genFeature_() {
   document.querySelectorAll('#listingForm [data-multi-label]').forEach(function(grp) {
     fv[grp.getAttribute('data-multi-label')] = Array.prototype.slice.call(grp.querySelectorAll('.multi-text-input')).map(function(i) { return i.value.trim(); }).filter(Boolean).join('、');
   });
+  document.querySelectorAll('#listingForm [data-extra-floor-label]').forEach(function(grp) {
+    var parts = [];
+    grp.querySelectorAll('.building-floor-row').forEach(function(row) { var inp = row.querySelector('input'); if (inp && inp.value.trim()) parts.push(row.getAttribute('data-floor-key') + ':' + inp.value.trim() + '米'); });
+    fv[grp.getAttribute('data-extra-floor-label')] = parts.join('、');
+  });
   var g = function(l) { var v = fv[l] != null ? fv[l] : fv[l + '(' + t + ')']; return (v == null ? '' : String(v)).trim(); };
   var clean = function(v) { v = String(v || '').trim(); return /^(待查|無|-|—|0)$/.test(v) ? '' : v; };
   var num = function(v) { var m = String(v || '').replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; };
   var maxNum = function(v) { var a = String(v || '').replace(/,/g, '').match(/\d+(\.\d+)?/g); return a ? Math.max.apply(null, a.map(parseFloat)) : NaN; };
-  // 用已填的資料「判斷」物件有什麼賣點，寫成推廣用語；不重複上面已經有的數字，資料支持不了的賣點不寫
-  var kind = (t === '土地' ? g('土地類型') : g('建物類別')) || '';
+  // 只用「已填、能確定」的資料判斷賣點；不重複上面的數字，資料支持不了的不寫
+  var kind = (t === '土地' ? g('土地類型') : g('建物類別')).replace(/[,，]/g, '、');
   var zoneAll = [g('使用分區'), g('國土功能分區'), g('都市或非都市計畫')].join(' ');
   var landM2 = num(g('土地面積(m²)')), road = num(g('面臨路寬')), wid = num(g('基地面寬')), dep = num(g('基地深度'));
   var pts = [];
-  // 開頭：只講資料能確定的用途／類別，不加推測
+  var has = function(str, re) { return re.test(str || ''); };
+  // 園區名稱（區外只取括號內的名稱）
+  var park = clean(g('產業園區名稱'));
+  if (/^區外/.test(park)) { var pm = park.match(/\(([^)]+)\)/); park = pm ? pm[1] : ''; }
+  // 1) 開頭：物件類型＋位置定位
   var lead = '';
   if (t === '土地') {
-    if (/農/.test(kind + zoneAll)) lead = '本案為農地，適合農業經營或長期持有';
-    else if (/工業|丁種|產業/.test(kind + zoneAll)) lead = '本案為工業用地，可評估設廠、倉儲等產業使用';
+    if (has(kind + zoneAll, /農/)) lead = '本案為農地' + (park ? '，位於' + park : '') + '，適合農業經營或長期持有';
+    else if (has(kind + zoneAll, /工業|丁種|產業/) || park) lead = '本案為' + (kind || '工業用地') + (park ? '，位於' + park : '') + '，可評估設廠、倉儲等產業使用';
     else if (kind) lead = '本案為' + kind;
-  } else if (t === '廠房') {
-    lead = '本案為' + (kind ? kind.replace(/[、,，]/g, '、') : '廠房');
-  } else if (kind) {
-    lead = '本案為' + kind.replace(/[、,，]/g, '、');
+  } else {
+    lead = '本案為' + (kind || (t === '廠房' ? '廠房' : '房屋')) + (park ? '，位於' + park : '');
+    if (t === '廠房' && has(kind, /廠辦/)) lead += '，兼具生產與辦公空間';
+    else if (t === '廠房' && has(kind, /倉庫/) && !has(kind, /廠房|廠辦/)) lead += '，適合儲存、物流相關使用';
   }
   if (lead) pts.push(lead + '。');
-  // 規模、地形與道路合成一句（只依數字判斷）
+  // 2) 規模與形狀（依數字分級，不寫出數字）
   var site = [];
-  if (isFinite(landM2) && landM2 >= 3000) site.push('腹地廣大');
-  else if (isFinite(landM2) && landM2 >= 1000) site.push('面積適中');
+  if (isFinite(landM2)) {
+    if (landM2 >= 10000) site.push('大面積土地，利於整體規劃或分期開發');
+    else if (landM2 >= 3000) site.push('腹地廣大，規劃運用空間充裕');
+    else if (landM2 >= 1000) site.push('面積適中，利於分區規劃');
+    else if (landM2 > 0 && t !== '房屋') site.push('面積精巧，適合小規模運用');
+  }
   if (isFinite(wid) && wid >= 40) site.push('面寬開闊');
   else if (isFinite(wid) && isFinite(dep) && wid >= 15 && dep >= wid * 1.5) site.push('縱深較長');
-  var siteTxt = site.join('、');
-  var roadTxt = (isFinite(road) && road >= 12) ? '面臨寬敞道路，進出方便' : ((isFinite(road) && road >= 8) ? '面臨道路寬度適中，進出方便' : '');
+  var siteTxt = site.join('，');
+  var roadTxt = (isFinite(road) && road >= 20) ? '面臨大型道路，大型車輛進出較為方便' : ((isFinite(road) && road >= 12) ? '面臨寬敞道路，進出方便' : ((isFinite(road) && road >= 8) ? '面臨道路寬度適中，進出方便' : ''));
   if (roadTxt) siteTxt = siteTxt ? siteTxt + '，' + roadTxt : roadTxt;
   if (siteTxt) pts.push(siteTxt + '。');
-  // 廠房設備（填了才寫）
+  // 3) 廠房建物條件（填了才寫）
   if (t === '廠房') {
+    var bd = [];
+    var mat = g('主要建材');
+    if (has(mat, /SC|SRC/)) bd.push('主體為鋼骨結構'); else if (has(mat, /RC/)) bd.push('主體為鋼筋混凝土結構');
+    var y = g('建築完成日'), yy = NaN;
+    var m1 = y.match(/(\d{4})-\d{1,2}/), m2 = y.match(/(\d{2,3})/);
+    if (m1) yy = +m1[1]; else if (m2) yy = +m2[1] + (+m2[1] < 200 ? 1911 : 0);
+    if (isFinite(yy)) { var age = new Date().getFullYear() - yy; if (age >= 0 && age <= 10) bd.push('屋齡較新'); }
+    var upN = num(g('地上樓層')); if (isFinite(upN) && upN >= 2) bd.push('多層使用，可依樓層分區規劃');
+    var eave = maxNum(g('簷高(滴水高度)'));
+    if (isFinite(eave) && eave >= 8) bd.push('簷高較高，利於貨架、堆高作業');
+    if (bd.length) pts.push(bd.join('，') + '。');
+    var eq = g('附屬設備').split('、').map(function(x) { return x.replace(/x\d+.*$/, '').replace(/\(.*$/, '').trim(); }).filter(Boolean);
+    if (eq.length) pts.push('廠內備有' + eq.slice(0, 6).join('、') + (eq.length > 6 ? '等設備' : '') + '。');
     var fx = [];
-    var eave = maxNum(g('簷高'));
-    if (isFinite(eave) && eave >= 8) fx.push('簷高較高，利於貨架、堆高作業');
     if (clean(g('可供用電量')) && clean(g('可供用水量'))) fx.push('備有用電、用水資訊可供評估');
+    if (clean(g('樓地板載重或機具/電梯載重'))) fx.push('樓地板及機具載重資料已標示，利於評估設備承載');
     if (g('是否有廠登') === '是') fx.push('備有廠登');
     if (g('是否有汙水處理廠') === '是') fx.push('設有汙水處理設施');
+    if (g('太陽光電發電設備') === '是') fx.push('設有太陽光電發電設備');
+    if (g('建築能效標示') === '是') fx.push('已取得建築能效標示');
     if (fx.length) pts.push(fx.join('，') + '。');
   }
+  if (t === '房屋') {
+    var hx = [];
+    if (clean(g('電梯數'))) hx.push('設有電梯');
+    if (has(g('管理方式'), /管理員|管理室|警衛/)) hx.push('有專人管理');
+    if (hx.length) pts.push(hx.join('，') + '。');
+  }
   if (t !== '土地' && g('有無車位') === '有') pts.push('附有車位。');
-  // 周邊：只列有填的設施類別
+  // 4) 現況與環境
+  var cur = [];
+  if (g('使用狀態') === '空置') cur.push('現況空置');
+  if (g('半徑300公尺是否有嫌惡設施') === '無') cur.push('半徑 300 公尺內無嫌惡設施');
+  if (cur.length) pts.push(cur.join('，') + '。');
   var life = [];
   if (clean(g('小學')) || clean(g('國中')) || clean(g('高中')) || clean(g('大學'))) life.push('學校');
   if (clean(g('醫療機構'))) life.push('醫療機構');
@@ -2785,7 +2822,6 @@ function renderTypeFields(typeTab) {
   var landUseRebuildFn = null; // 「使用分區」選項的重建函式，plan select 改變時呼叫
   var WIDE_FIELD_TYPES = ['map-point', 'textarea', 'per-floor-height', 'checkbox', 'checkbox-region', 'checkbox-other', 'checkbox-other-conditional', 'multi-text', 'address-detail'];
   fields.forEach(function(f) {
-    if (f.secOnly && !(EDIT_MODE && editIsSec_())) return; // 周邊資訊（廠房、土地）：業務不顯示，只有秘書、管理員在修改頁填（拋轉用）
     if (f.type === 'district-block') { container.appendChild(districtBlockEl_); return; }
     var wrap = document.createElement('div');
     wrap.className = 'field' + ((WIDE_FIELD_TYPES.indexOf(f.type) !== -1 || f.wide) ? ' field-wide' : '');
@@ -2793,7 +2829,7 @@ function renderTypeFields(typeTab) {
 
     var lbl = document.createElement('label');
     if (f.required) lbl.className = 'required';
-    lbl.textContent = f.secOnly ? f.label.replace(/\((廠房|土地)\)$/, '') : f.label;
+    lbl.textContent = f.nearInfo ? f.label.replace(/\((廠房|土地)\)$/, '') : f.label;
     wrap.appendChild(lbl);
 
     // 說明文字放在題目正下方、輸入框正上方（跟原本 Google 表單版面一致），
