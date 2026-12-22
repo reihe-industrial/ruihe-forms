@@ -2731,21 +2731,25 @@ function genFeature_() {
   // 開頭：只講資料能確定的用途／類別，不加推測
   var lead = '';
   if (t === '土地') {
-    if (/農/.test(kind + zoneAll)) lead = '農地，適合農業經營或長期持有';
-    else if (/工業|丁種|產業/.test(kind + zoneAll)) lead = '工業用地，可評估設廠、倉儲等產業使用';
-    else if (kind) lead = kind;
+    if (/農/.test(kind + zoneAll)) lead = '本案為農地，適合農業經營或長期持有';
+    else if (/工業|丁種|產業/.test(kind + zoneAll)) lead = '本案為工業用地，可評估設廠、倉儲等產業使用';
+    else if (kind) lead = '本案為' + kind;
+  } else if (t === '廠房') {
+    lead = '本案為' + (kind ? kind.replace(/[、,，]/g, '、') : '廠房');
+  } else if (kind) {
+    lead = '本案為' + kind.replace(/[、,，]/g, '、');
   }
   if (lead) pts.push(lead + '。');
-  // 規模與地形（只依數字判斷）
-  var shape = [];
-  if (isFinite(landM2) && landM2 >= 3000) shape.push('腹地廣大');
-  else if (isFinite(landM2) && landM2 >= 1000) shape.push('面積適中');
-  if (isFinite(wid) && wid >= 40) shape.push('面寬開闊');
-  else if (isFinite(wid) && isFinite(dep) && wid >= 15 && dep >= wid * 1.5) shape.push('縱深較長');
-  if (shape.length) pts.push(shape.join('、') + '。');
-  // 道路
-  if (isFinite(road) && road >= 12) pts.push('面臨寬敞道路，進出方便。');
-  else if (isFinite(road) && road >= 8) pts.push('面臨道路寬度適中，進出方便。');
+  // 規模、地形與道路合成一句（只依數字判斷）
+  var site = [];
+  if (isFinite(landM2) && landM2 >= 3000) site.push('腹地廣大');
+  else if (isFinite(landM2) && landM2 >= 1000) site.push('面積適中');
+  if (isFinite(wid) && wid >= 40) site.push('面寬開闊');
+  else if (isFinite(wid) && isFinite(dep) && wid >= 15 && dep >= wid * 1.5) site.push('縱深較長');
+  var siteTxt = site.join('、');
+  var roadTxt = (isFinite(road) && road >= 12) ? '面臨寬敞道路，進出方便' : ((isFinite(road) && road >= 8) ? '面臨道路寬度適中，進出方便' : '');
+  if (roadTxt) siteTxt = siteTxt ? siteTxt + '，' + roadTxt : roadTxt;
+  if (siteTxt) pts.push(siteTxt + '。');
   // 廠房設備（填了才寫）
   if (t === '廠房') {
     var fx = [];
@@ -2754,19 +2758,20 @@ function genFeature_() {
     if (clean(g('可供用電量')) && clean(g('可供用水量'))) fx.push('備有用電、用水資訊可供評估');
     if (g('是否有廠登') === '是') fx.push('備有廠登');
     if (g('是否有汙水處理廠') === '是') fx.push('設有汙水處理設施');
-    if (fx.length) pts.push(fx.join('；') + '。');
+    if (fx.length) pts.push(fx.join('，') + '。');
   }
   if (t !== '土地' && g('有無車位') === '有') pts.push('附有車位。');
-  // 周邊：只列有填的設施名稱類別
+  // 周邊：只列有填的設施類別
   var life = [];
   if (clean(g('小學')) || clean(g('國中')) || clean(g('高中')) || clean(g('大學'))) life.push('學校');
   if (clean(g('醫療機構'))) life.push('醫療機構');
   if (clean(g('市場購物'))) life.push('市場');
   if (clean(g('公園綠地'))) life.push('公園綠地');
-  if (life.length) pts.push('周邊有' + life.join('、') + '可利用。');
-  if (clean(g('鄰近交通'))) pts.push('鄰近交通資源。');
+  var near = life.length ? '周邊設有' + life.join('、') + '等，可就近利用' : '';
+  if (clean(g('鄰近交通'))) near = near ? near + '，鄰近交通資源' : '鄰近交通資源';
+  if (near) pts.push(near + '。');
   if (pts.length < 2) return '';
-  pts.push(t === '土地' ? '歡迎來電洽詢，安排現場看地。' : '歡迎來電洽詢，安排現場看屋。');
+  pts.push(t === '土地' ? '歡迎來電洽詢，並安排現場看地。' : '歡迎來電洽詢，並安排現場看屋。');
   return pts.join('');
 }
 function renderTypeFields(typeTab) {
