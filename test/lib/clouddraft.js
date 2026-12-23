@@ -33,7 +33,7 @@
     };
 
     // ---- 雲端（存的動作排隊：一次只送一份，停手 5 秒後送）----
-    var pending = null, timer = null, busy = false, lastSent = {};
+    var pending = null, timer = null, busy = false, lastSent = {}, forceId = {};
     function send(keepalive) {
       if (!pending || busy) return Promise.resolve(false);
       var a = login_(); if (!a) { status('nologin'); return Promise.resolve(false); }
@@ -41,7 +41,21 @@
       var json = JSON.stringify(p.draft);
       if (lastSent[p.id] === json) { status('saved', lastSent[p.id + '@']); return Promise.resolve(true); }
       busy = true; status('saving');
-      return call('draftCloudSave', [a.name, a.code, o.kind, p.id, p.title, p.sub, json], keepalive && json.length < 60000).then(function(r) {
+      var base = lastSent[p.id + '@'] || null, force = !!forceId[p.id];
+      var req = self.origin
+        ? call('draftCloudAdminSave', [a.name, a.code, o.kind, self.origin.owner, p.id, p.title, p.sub, json, force ? null : base, force], keepalive && json.length < 60000)
+        : call('draftCloudSave', [a.name, a.code, o.kind, p.id, p.title, p.sub, json, force ? null : base], keepalive && json.length < 60000);
+      return req.then(function(r) {
+        if (r && r.conflict) { // 雲端那份比我開啟的新（業務或秘書又存過）：先問，不直接蓋掉對方的修改
+          busy = false; pending = p; delete forceId[p.id];
+          var who = self.origin ? '業務' : '秘書或另一台電腦';
+          if (keepalive) return false;
+          if (confirm('這份暫存在 ' + when(r.at) + ' 被' + who + '更新過了。\n\n按「確定」：用你現在畫面上的內容蓋過去（對方改的會不見）\n按「取消」：先不存；請把畫面上要留的記下來，重新整理頁面再從暫存打開最新的')) {
+            forceId[p.id] = true; return send();
+          }
+          status('conflict'); return false;
+        }
+        delete forceId[p.id];
         busy = false; lastSent[p.id] = json; lastSent[p.id + '@'] = r && r.at || Date.now(); status('saved', lastSent[p.id + '@']);
         if (pending) return send();
         return true;
@@ -77,10 +91,10 @@
       var old = self.id;
       self.save(self.all().filter(function(x) { return x.id !== old; }));
       if (self.cloud) self.cloud = self.cloud.filter(function(x) { return x.id !== old; });
-      cloudDel(old);
-      if (self.origin) { // 接手業務暫存的：送出成功，把業務原本那份也丟垃圾桶（他複製後又改過的不刪）
+      if (!self.origin) cloudDel(old);
+      if (self.origin) { // 直接改業務暫存的：送出成功，刪掉業務那一份（只有這一份，沒有複本）
         var og = self.origin, ag = login_(); self.origin = null;
-        if (ag) call('draftCloudAdminDelete', [ag.name, ag.code, o.kind, og.owner, og.id, og.at]).catch(function() {});
+        if (ag) call('draftCloudAdminDelete', [ag.name, ag.code, o.kind, og.owner, og.id, 0]).catch(function() {});
       }
       self.id = newId();
     };
@@ -158,7 +172,7 @@
       };
       return true;
     };
-    // 秘書、管理員：看業務的暫存，複製一份成自己的草稿再接手（原本那份不動）。box 是放這一塊的容器；onPick(draft) 同「繼續這一份」
+    // 秘書、管理員：看業務的暫存，直接打開來改（改的就是業務那一份）。box 是放這一塊的容器；onPick(draft) 同「繼續這一份」
     self.adminBox = function(box, onPick) {
       var a = login_(); if (!box) return;
       if (!a || (a.role !== '秘書' && a.role !== '管理員')) { box.style.display = 'none'; return; }
@@ -167,7 +181,7 @@
       var list = box.querySelector('[data-ad-list]'), items = [];
       function render() {
         if (!items.length) { list.innerHTML = '<div style="font-size:13px;color:#7a6a20;">目前沒有業務的暫存。</div>'; return; }
-        list.innerHTML = '<div style="font-size:12.5px;color:#7a6a20;margin-bottom:4px;">按「複製來接手」會複製一份到你的草稿，業務那份不會動；你送出成功後，業務那份會自動刪掉（他複製後又改過的不刪）。</div>' +
+        list.innerHTML = '<div style="font-size:12.5px;color:#7a6a20;margin-bottom:4px;">按「打開來改」直接改業務那一份，不會複製；你按「暫存」，業務下次打開就是改過的；你送出成功後，這份暫存就會刪掉。</div>' +
           items.map(function(x, i) {
             return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed #cfd8d2;"><div style="flex:1;min-width:0;"><b>' + esc(x.title || '（還沒填名稱）') + '</b>' + (x.sub ? '<span style="color:#667;">｜' + esc(x.sub) + '</span>' : '') +
               '<div style="font-size:12.5px;color:#667;">' + esc(x.owner) + '・最後儲存 ' + when(x.at) + '</div></div>' +
@@ -187,13 +201,14 @@
           var it = items[+tk.getAttribute('data-ad-take')]; if (!it) return;
           tk.disabled = true; tk.textContent = '讀取中…';
           call('draftCloudAdminGet', [a.name, a.code, o.kind, it.owner, it.id]).then(function(r) {
-            self.id = newId(); self.picked = true; self.origin = { owner: r.owner || it.owner, id: it.id, at: r.at };
+            self.id = it.id; self.picked = true; self.origin = { owner: r.owner || it.owner, id: it.id, at: r.at };
             if (r.draft && typeof r.draft === 'object') r.draft._origin = self.origin;
-            var arr = self.all(); arr.unshift({ id: self.id, at: Date.now(), title: r.title || '', sub: r.sub || '', draft: r.draft }); self.save(arr);
+            lastSent[self.id] = JSON.stringify(r.draft); lastSent[self.id + '@'] = r.at;
+            var arr = self.all().filter(function(y) { return y.id !== self.id; }); arr.unshift({ id: self.id, at: Date.now(), title: r.title || '', sub: r.sub || '', draft: r.draft }); self.save(arr);
             var bn = document.getElementById(o.boxId || 'draftBanner'); if (bn) bn.style.display = 'none';
             box.style.display = 'none';
             onPick(r.draft);
-          }).catch(function(err) { tk.disabled = false; tk.textContent = '複製來接手'; alert('讀不到這份草稿：' + (err && err.message || err)); });
+          }).catch(function(err) { tk.disabled = false; tk.textContent = '打開來改'; alert('讀不到這份草稿：' + (err && err.message || err)); });
         }
       };
     };
@@ -205,6 +220,7 @@
   function statusText(st, x) {
     if (st === 'saving') return '雲端暫存中…';
     if (st === 'saved') return '已暫存到雲端 ' + (x ? when(x) : '') + '，換電腦也能接著填';
+    if (st === 'conflict') return '這份暫存被別人更新過，這次沒有存；請重新整理後再開最新的';
     if (st === 'error') return '雲端暫存失敗（這台電腦還有存），稍後會再試';
     if (st === 'nologin') return '沒有登入，只存在這台電腦';
     if (st === 'empty') return '還沒填內容，不用暫存';
