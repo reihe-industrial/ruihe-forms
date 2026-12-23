@@ -2669,10 +2669,21 @@ function hbpGeoLoad_() {   // → Promise<{key: [lat,lng]}>，沒有資料或失
   var lg = sharedLoginGet_(); if (!lg) return Promise.resolve({});
   hbpGeoLoading_ = new Promise(function(res) { hbpLoad_(function(x, err) { res(!err); }); }).then(function(ok) {
     if (!ok) return {};
-    return runServer('schoolGeoGet', lg.name, lg.code).then(function(r) { hbpGeo_ = (r && r.geo) || {}; return hbpGeo_; });
+    // 加速：上次載過的學校座標存在這台電腦的瀏覽器（6 小時內有效），先拿來用，背景再向後端更新；每次打開不用重等
+    var cached = null;
+    try { var c = JSON.parse(localStorage.getItem('hbpGeo_v1') || 'null'); if (c && c.g && Object.keys(c.g).length && Date.now() - c.t < 6 * 3600 * 1000) cached = c.g; } catch (e) {}
+    var fresh = runServer('schoolGeoGet', lg.name, lg.code).then(function(r) {
+      var g = (r && r.geo) || {};
+      if (Object.keys(g).length) { try { localStorage.setItem('hbpGeo_v1', JSON.stringify({ t: Date.now(), g: g })); } catch (e) {} hbpGeo_ = g; }
+      return g;
+    });
+    if (cached) { hbpGeo_ = cached; fresh.catch(function() {}); return cached; }
+    return fresh.then(function(g) { hbpGeo_ = g; return g; });
   }).catch(function() { hbpGeo_ = {}; return hbpGeo_; });
   return hbpGeoLoading_;
 }
+// 加速：頁面開好後，閒置時先把選單資料與學校座標載好，業務按「從清單選」時就不用再等
+setTimeout(function() { try { if (sharedLoginGet_()) hbpGeoLoad_(); } catch (e) {} }, 4000);
 function hbpDist_(a, b) {   // 公尺
   var R = 6371000, rad = Math.PI / 180, dLat = (b[0] - a[0]) * rad, dLng = (b[1] - a[1]) * rad;
   var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
