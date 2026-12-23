@@ -1568,8 +1568,8 @@ var FIELD_CONFIG = {
     { label: '附屬建物面積(m²)', type: 'number', required: true, showPing: true },
     { label: '加蓋面積(m²)', type: 'number', showPing: true },
     { label: '加蓋面積位於何處(廠房)', type: 'multi-text', hint: '如果加蓋不只一處，可能有多筆資料，點「新增一筆」逐項填寫。' },
-    { label: '建蔽率', type: 'text', required: true },
-    { label: '容積率', type: 'text', required: true },
+    { label: '建蔽率', type: 'text', required: true, hint: '無需填寫百分比符號(%)。多筆土地的比率不同時，請用「地號：數字」分開寫，例如：123地號：60、124地號：50' },
+    { label: '容積率', type: 'text', required: true, hint: '無需填寫百分比符號(%)。多筆土地的比率不同時，請用「地號：數字」分開寫，例如：123地號：60、124地號：50' },
     { label: '基地深度', type: 'text', required: true },
     { label: '基地面寬', type: 'text', required: true },
     { label: '面臨路寬', type: 'text', required: true },
@@ -1649,8 +1649,8 @@ var FIELD_CONFIG = {
     { label: '持分比例', type: 'text', required: true, group: 'share', hint: '例：1/2' },
     { label: '全筆土地面積(m²)', type: 'number', required: true, group: 'share', showPing: true, hint: '整筆土地的面積，從謄本或權狀填寫' },
     { label: '土地面積(m²)', type: 'number', required: true, showPing: true, hint: '從權狀本填寫，無需填單位。範例：13000\n持分出售請填持分面積' },
-    { label: '建蔽率', type: 'text', required: true, hint: '無需填寫百分比符號(%)' },
-    { label: '容積率', type: 'text', required: true, hint: '無需填寫百分比符號(%)' },
+    { label: '建蔽率', type: 'text', required: true, hint: '無需填寫百分比符號(%)。多筆土地的比率不同時，請用「地號：數字」分開寫，例如：123地號：60、124地號：50' },
+    { label: '容積率', type: 'text', required: true, hint: '無需填寫百分比符號(%)。多筆土地的比率不同時，請用「地號：數字」分開寫，例如：123地號：60、124地號：50' },
     { label: '基地深度', type: 'text', required: true, hint: '無需填單位。範例：150' },
     { label: '基地面寬', type: 'text', required: true, hint: '無需填單位。範例：60' },
     { label: '面臨路寬', type: 'text', required: true, hint: '無需填單位。範例：8' },
@@ -1711,8 +1711,8 @@ var FIELD_CONFIG = {
     { label: '附屬建物面積(m²)', type: 'number', required: true, hint: '從權狀本填寫，無需填單位。如無附屬建物請填0，範例：500', showPing: true },
     { label: '加蓋面積(m²)', type: 'number', hint: '無需填單位。範例：20', showPing: true },
     { label: '共同使用面積(m²)', type: 'number', hint: '從權狀本填寫，無需填單位。如無共同使用面積請填0，範例：35.2', showPing: true },
-    { label: '建蔽率', type: 'text', required: true, hint: '無需填寫百分比符號(%)' }, // 115/12/01：房屋的建蔽率改必填
-    { label: '容積率', type: 'text', required: true, hint: '無需填寫百分比符號(%)' }, // 115/12/01：房屋的容積率改必填
+    { label: '建蔽率', type: 'text', required: true, hint: '無需填寫百分比符號(%)。多筆土地的比率不同時，請用「地號：數字」分開寫，例如：123地號：60、124地號：50' }, // 115/12/01：房屋的建蔽率改必填
+    { label: '容積率', type: 'text', required: true, hint: '無需填寫百分比符號(%)。多筆土地的比率不同時，請用「地號：數字」分開寫，例如：123地號：60、124地號：50' }, // 115/12/01：房屋的容積率改必填
     { label: '建物類別', type: 'checkbox-other', required: true, options: ['無電梯公寓','華廈(10樓含以下)','大樓(11樓以上)','透天','別墅','一般套房','商務套房','學生套房','樓中樓','農舍'] },
     { label: '基地深度', type: 'text', hint: '無需填單位。範例：150' },
     { label: '基地面寬', type: 'text', hint: '無需填單位。範例：60' },

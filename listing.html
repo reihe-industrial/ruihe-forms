@@ -2750,7 +2750,7 @@ function genFeature_() {
   var num = function(v) { var m = String(v || '').replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; };
   var maxNum = function(v) { var a = String(v || '').replace(/,/g, '').match(/\d+(\.\d+)?/g); return a ? Math.max.apply(null, a.map(parseFloat)) : NaN; };
   // 只用「已填、能確定」的資料判斷賣點；不重複上面的數字，資料支持不了的不寫
-  var kind = (t === '土地' ? g('土地類型') : g('建物類別')).replace(/[,，]/g, '、');
+  var kind = (t === '土地' ? g('土地類型') : g('建物類別')).replace(/[,，]/g, '、').replace(/\([^)]*\)/g, '');
   var zoneAll = [g('使用分區'), g('國土功能分區'), g('都市或非都市計畫')].join(' ');
   var landM2 = num(g('土地面積(m²)')), road = num(g('面臨路寬')), wid = num(g('基地面寬')), dep = num(g('基地深度'));
   var pts = [];
@@ -2758,79 +2758,136 @@ function genFeature_() {
   // 園區名稱（區外只取括號內的名稱）
   var park = clean(g('產業園區名稱'));
   if (/^區外/.test(park)) { var pm = park.match(/\(([^)]+)\)/); park = pm ? pm[1] : ''; }
+  // 每一句都有好幾種說法，每次按都會換；連續按不會連著出現同一種
+  window.__featLast_ = window.__featLast_ || {};
+  var R = function(slot, arr) { var last = window.__featLast_[slot], i, n = 0; do { i = Math.floor(Math.random() * arr.length); n++; } while (arr.length > 1 && i === last && n < 12); window.__featLast_[slot] = i; return arr[i]; };
+  var shuffle = function(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var x = a[i]; a[i] = a[j]; a[j] = x; } return a; };
+  var parkTxt = park ? '，位於' + park : '';
   // 1) 開頭：物件類型＋位置定位
   var lead = '';
   if (t === '土地') {
-    if (has(kind + zoneAll, /農/)) lead = '本案為農地' + (park ? '，位於' + park : '') + '，適合農業經營或長期持有';
-    else if (has(kind + zoneAll, /工業|丁種|產業/) || park) lead = '本案為' + (kind || '工業用地') + (park ? '，位於' + park : '') + '，可評估設廠、倉儲等產業使用';
-    else if (kind) lead = '本案為' + kind;
+    if (has(kind + zoneAll, /農/)) lead = R('l1', ['本案為農地', '這是一筆農地', '釋出農地一筆']) + parkTxt + R('l1t', ['，適合農業經營或長期持有', '，想務農，或是布局長期持有都能評估', '，農業使用、長期持有皆可考量']);
+    else if (has(kind + zoneAll, /工業|丁種|產業/) || park) lead = R('l2', ['本案為', '這是一筆', '釋出']) + (kind || '工業用地') + parkTxt + R('l2t', ['，可評估設廠、倉儲等產業使用', '，設廠、倉儲或擴充產能的業者可以優先評估', '，產業進駐、設廠規劃都值得一看']);
+    else if (kind) lead = R('l3', ['本案為', '這是一筆', '釋出']) + kind;
   } else {
-    lead = '本案為' + (kind || (t === '廠房' ? '廠房' : '房屋')) + (park ? '，位於' + park : '');
-    if (t === '廠房' && has(kind, /廠辦/)) lead += '，兼具生產與辦公空間';
-    else if (t === '廠房' && has(kind, /倉庫/) && !has(kind, /廠房|廠辦/)) lead += '，適合儲存、物流相關使用';
+    var nm = kind || (t === '廠房' ? '廠房' : '房屋');
+    lead = R('l4', ['本案為', '這處', '釋出']) + nm + parkTxt;
+    if (t === '廠房' && has(kind, /廠辦/)) lead += R('l5', ['，兼具生產與辦公空間', '，生產與辦公一次到位', '，產線與辦公空間可以一併安排']);
+    else if (t === '廠房' && has(kind, /廠房/) && !has(kind, /廠辦|倉庫/)) lead += R('l7', ['，適合製造、加工等產線運用', '，產線配置、生產作業都能規劃', '，可作製造生產使用']);
+    else if (t === '廠房' && has(kind, /倉庫/) && !has(kind, /廠房|廠辦/)) lead += R('l6', ['，適合儲存、物流相關使用', '，儲貨、物流配送都能派上用場', '，可作倉儲與物流運用']);
   }
-  if (lead) pts.push(lead + '。');
+  var blocks = [];
+  var B = function(h, txt) { return '★' + R('h' + h, [h]) + '：' + txt + '★'; };
+
+  // 用地、房屋型態的簡單介紹（只依「類型／使用分區」這類已選的欄位，寫通則，不寫沒有依據的內容）
+  if (t === '土地') {
+    var lu = [], zk = zoneAll, isAg = has(kind + zk, /農/), isInd = has(kind + zk, /工業|丁種/), isBld = has(kind, /建地/) || has(zk, /住宅區|商業區/);
+    if (has(zk, /丁種/)) lu.push(R('u1', ['丁種建築用地，編定供工業使用', '屬丁種建築用地，以工業使用為主']));
+    else if (has(zk, /零星工業/)) lu.push(R('u2', ['零星工業區，為既有合法工廠所劃設的工業用地', '零星工業區土地，工業使用導向']));
+    else if (has(zk, /乙種工業|乙工/)) lu.push(R('u3', ['乙種工業區，供公害較輕微的工業使用', '乙工用地，適合一般製造、加工類產業']));
+    else if (has(zk, /甲種工業|特種工業/)) lu.push(R('u4', ['工業區用地，以工業使用為主', '屬工業區，產業使用導向']));
+    else if (has(zk, /住宅區/)) lu.push(R('u5', ['住宅區，以住宅使用為主，重視居住的寧靜與安全', '屬住宅區，居住使用單純']));
+    else if (has(zk, /商業區/)) lu.push(R('u6', ['商業區，利於商業相關使用', '屬商業區，以商業發展為導向']));
+    else if (isInd) lu.push(R('u7', ['工業用地，以工業使用為主', '產業使用導向的土地']));
+    if (isAg) lu.push(R('u8', ['農地以農業生產使用為主', '土地性質偏農業使用，適合農事相關規劃']));
+    if (isBld && !isInd && !isAg) lu.push(R('u9', ['適合自地自建或置產規劃', '自用建築、投資置產都可以評估']));
+    if (isBld && !isInd && !isAg) lu.push(R('u10', ['能否申請建照，以建管機關審核為準']));
+    else if (isInd) lu.push(R('u11', ['實際可設廠的產業，依土地使用管制規定為準']));
+    else if (isAg) lu.push(R('u12', ['農地買賣與使用資格，依農業用地相關規定為準']));
+    if (lu.length) blocks.push(B('用地特性', lu.join('；')));
+  }
+  if (t === '房屋') {
+    var ht = [], ks = String(kind);
+    if (has(ks, /無電梯公寓|公寓/)) ht.push(R('t1', ['無電梯公寓，戶數單純，公設負擔輕', '公寓型態，戶數少、居住單純']));
+    if (has(ks, /華廈/)) ht.push(R('t2', ['10 樓以下的電梯住宅，上下樓方便，公設負擔通常較輕', '華廈型態，有電梯、樓層不高']));
+    if (has(ks, /大樓/)) ht.push(R('t3', ['11 樓以上的電梯大樓，屬社區型住宅', '大樓型態，有電梯，進出方便']));
+    if (has(ks, /透天/)) ht.push(R('t4', ['透天厝，有獨立門戶', '透天型態，上下樓層一戶使用']) + (g('產權範圍') === '全部' ? R('t4b', ['，土地與建物產權單純', '，產權完整']) : ''));
+    if (has(ks, /別墅/)) ht.push(R('t5', ['別墅型住宅，空間獨立、居住隱私較佳', '別墅型態，獨立使用空間']));
+    if (has(ks, /套房/)) ht.push(R('t6', ['套房型態，空間單純好使用', '套房格局，自住、出租都能評估']));
+    if (has(ks, /樓中樓/)) ht.push(R('t7', ['樓中樓格局，同一戶內有上下兩層空間', '樓中樓型態，空間有層次']));
+    if (has(ks, /農舍/)) ht.push(R('t8', ['農舍，位於農業用地上，使用與買賣須依農業用地相關規定', '農舍型態，需依農業用地規定使用']));
+    if (ht.length) blocks.push(B('型態特色', ht.slice(0, 2).join('；')));
+  }
   // 2) 規模與形狀（依數字分級，不寫出數字）
   var site = [];
   if (isFinite(landM2)) {
-    if (landM2 >= 10000) site.push('大面積土地，利於整體規劃或分期開發');
-    else if (landM2 >= 3000) site.push('腹地廣大，規劃運用空間充裕');
-    else if (landM2 >= 1000) site.push('面積適中，利於分區規劃');
-    else if (landM2 > 0 && t !== '房屋') site.push('面積精巧，適合小規模運用');
+    if (landM2 >= 10000) site.push(R('s1', ['大面積土地，利於整體規劃或分期開發', '土地規模大，整體規劃、分期開發都有發揮空間', '腹地極大，適合大型規劃，大型機具與貨物調度都有餘裕']));
+    else if (landM2 >= 3000) site.push(R('s2', ['腹地廣大，規劃運用空間充裕', '土地寬敞，配置廠區、堆置空間都有餘裕', '大腹地好停車，大型機具與貨物調度更順手', '面積可觀，運用彈性大']));
+    else if (landM2 >= 1000) site.push(R('s3', ['面積適中，利於分區規劃', '大小剛好，要分區配置也好安排', '規模適中，運用上不顯侷促']));
+    else if (landM2 > 0 && landM2 < 330 && t !== '房屋') site.push(R('s4', ['面積精巧，適合小規模運用', '規模小而靈活，適合小型使用', '面積精巧，小型業者也容易負擔']));
   }
-  if (isFinite(wid) && wid >= 40) site.push('面寬開闊');
-  else if (isFinite(wid) && isFinite(dep) && wid >= 15 && dep >= wid * 1.5) site.push('縱深較長');
-  var siteTxt = site.join('，');
-  var roadTxt = (isFinite(road) && road >= 20) ? '面臨大型道路，大型車輛進出較為方便' : ((isFinite(road) && road >= 12) ? '面臨寬敞道路，進出方便' : ((isFinite(road) && road >= 8) ? '面臨道路寬度適中，進出方便' : ''));
-  if (roadTxt) siteTxt = siteTxt ? siteTxt + '，' + roadTxt : roadTxt;
-  if (siteTxt) pts.push(siteTxt + '。');
+  if (isFinite(wid) && wid >= 40) site.push(R('w1', ['面寬開闊', '基地面寬寬敞', '臨路面寬大，門面醒目', '方正大面寬，好配置、好使用']));
+  else if (isFinite(wid) && isFinite(dep) && wid >= 15 && dep >= wid * 1.5) site.push(R('w2', ['縱深較長', '基地縱深長，配置上可往內延伸']));
+  if (clean(g('建蔽率')) && clean(g('容積率'))) site.push(R('b1', ['建蔽率、容積率資料齊全，利於評估擴建與使用規模', '建蔽率、容積率清楚標示，規劃前先看得明白']));
+  var siteTxt = site.join('；');
+  var roadTxt = (isFinite(road) && road >= 20) ? R('r1', ['面臨大型道路，大型車輛進出較為方便', '臨大型道路，大車進出動線順暢', '緊鄰寬闊大路，貨運、大型車輛進出方便', '正臨大馬路，大車、聯結車進出迴轉較為順暢']) : ((isFinite(road) && road >= 12) ? R('r2', ['面臨寬敞道路，進出方便', '臨路寬敞，車輛進出順暢', '路寬足夠，來往車輛進出方便', '正臨寬敞道路，貨車進出、裝卸貨動線好安排']) : ((isFinite(road) && road >= 8) ? R('r3', ['面臨道路寬度適中，進出方便', '臨路寬度適中，日常進出沒問題']) : ''));
+  if (roadTxt) siteTxt = siteTxt ? siteTxt + '；' + roadTxt : roadTxt;
+  if (siteTxt) blocks.push(B(t === '土地' ? '土地條件' : '基地條件', siteTxt));
   // 3) 廠房建物條件（填了才寫）
   if (t === '廠房') {
     var bd = [];
     var mat = g('主要建材');
-    if (has(mat, /SC|SRC/)) bd.push('主體為鋼骨結構'); else if (has(mat, /RC/)) bd.push('主體為鋼筋混凝土結構');
+    if (has(mat, /SC|SRC/)) bd.push(R('m1', ['主體為鋼骨結構', '採鋼骨結構興建'])); else if (has(mat, /RC/)) bd.push(R('m2', ['主體為鋼筋混凝土結構', '採鋼筋混凝土結構興建']));
     var y = g('建築完成日'), yy = NaN;
     var m1 = y.match(/(\d{4})-\d{1,2}/), m2 = y.match(/(\d{2,3})/);
     if (m1) yy = +m1[1]; else if (m2) yy = +m2[1] + (+m2[1] < 200 ? 1911 : 0);
-    if (isFinite(yy)) { var age = new Date().getFullYear() - yy; if (age >= 0 && age <= 10) bd.push('屋齡較新'); }
-    var upN = num(g('地上樓層')); if (isFinite(upN) && upN >= 2) bd.push('多層使用，可依樓層分區規劃');
+    if (isFinite(yy)) { var age = new Date().getFullYear() - yy; if (age >= 0 && age <= 10) bd.push(R('a1', ['屋齡較新，使用上更安心', '建築年份算新'])); }
+    var wall = clean(g('外壁材質')); if (wall) bd.push(R('o1', ['外牆採' + wall, '外觀為' + wall + '外牆']));
+    var upN = num(g('地上樓層')); if (isFinite(upN) && upN >= 2) bd.push(R('f1', ['多層使用，可依樓層分區規劃', '樓層分明，生產、倉儲、辦公可依需求分層安排']));
     var eave = maxNum(g('簷高(滴水高度)'));
-    if (isFinite(eave) && eave >= 8) bd.push('簷高較高，利於貨架、堆高作業');
-    if (bd.length) pts.push(bd.join('，') + '。');
+    if (isFinite(eave) && eave >= 8) bd.push(R('e1', ['簷高較高，利於貨架、堆高作業', '簷高條件佳，貨架堆疊、堆高作業更好發揮', '挑高大空間，空間利用率高，好規劃貨架或吊掛設備']));
+    if (bd.length) blocks.push(B('建物條件', bd.join('；')));
     var eq = g('附屬設備').split('、').map(function(x) { return x.replace(/x\d+.*$/, '').replace(/\(.*$/, '').trim(); }).filter(Boolean);
-    if (eq.length) pts.push('廠內備有' + eq.slice(0, 6).join('、') + (eq.length > 6 ? '等設備' : '') + '。');
+    if (eq.length) blocks.push(B('廠內設備', eq.slice(0, 6).join('、') + (eq.length > 6 ? '等設備' : '') + R('q2', ['', '；接手後可以少添購一些', '；進駐準備更省事'])));
     var fx = [];
-    if (clean(g('可供用電量')) && clean(g('可供用水量'))) fx.push('備有用電、用水資訊可供評估');
-    if (clean(g('樓地板載重或機具/電梯載重'))) fx.push('樓地板及機具載重資料已標示，利於評估設備承載');
-    if (g('是否有廠登') === '是') fx.push('備有廠登');
-    if (g('是否有汙水處理廠') === '是') fx.push('設有汙水處理設施');
-    if (g('太陽光電發電設備') === '是') fx.push('設有太陽光電發電設備');
-    if (g('建築能效標示') === '是') fx.push('已取得建築能效標示');
-    if (fx.length) pts.push(fx.join('，') + '。');
+    if (clean(g('可供用電量')) && clean(g('可供用水量'))) fx.push(R('x1', ['備有用電、用水資訊可供評估', '用電、用水條件都有標示，方便先行評估']));
+    if (clean(g('樓地板載重或機具/電梯載重'))) fx.push(R('x2', ['樓地板及機具載重資料已標示，利於評估設備承載', '載重資料清楚，設備能不能放得下可以先評估']));
+    if (has(zoneAll, /工業|丁種/)) fx.push(R('z1', ['屬產業使用分區，設廠評估較單純', '工業用地性質，利於產業使用']));
+    if (g('是否有廠登') === '是') fx.push(R('x3', ['備有廠登', '已有廠登，進駐評估更省事']));
+    if (g('是否有汙水處理廠') === '是') fx.push(R('x4', ['設有汙水處理設施', '具備汙水處理設施']));
+    if (g('太陽光電發電設備') === '是') fx.push(R('x5', ['設有太陽光電發電設備', '屋頂已有太陽光電發電設備']));
+    if (g('建築能效標示') === '是') fx.push(R('x6', ['已取得建築能效標示', '具備建築能效標示']));
+    if (fx.length) blocks.push(B('進駐條件', fx.join('；')));
   }
   if (t === '房屋') {
     var hx = [];
-    if (clean(g('電梯數'))) hx.push('設有電梯');
-    if (has(g('管理方式'), /管理員|管理室|警衛/)) hx.push('有專人管理');
-    if (hx.length) pts.push(hx.join('，') + '。');
+    if (clean(g('電梯數'))) hx.push(R('h1', ['設有電梯', '有電梯，上下樓方便']));
+    if (has(g('管理方式'), /管理員|管理室|警衛|守衛|保全|巡邏|社區人員/)) hx.push(R('h2', ['有專人管理', '管理單位駐點，生活更安心']));
+    var hy = g('建築完成日'), hyy = NaN, hm1 = hy.match(/(\d{4})-\d{1,2}/), hm2 = hy.match(/(\d{2,3})/);
+    if (hm1) hyy = +hm1[1]; else if (hm2) hyy = +hm2[1] + (+hm2[1] < 200 ? 1911 : 0);
+    if (g('房屋類別') !== '預售屋' && isFinite(hyy)) { var hage = new Date().getFullYear() - hyy; if (hage >= 0 && hage <= 10) hx.push(R('h3', ['屋齡較新', '建築年份算新，使用上更安心'])); }
+    var perF = num(g('每層戶數')); if (isFinite(perF) && perF > 0 && perF <= 2) hx.push(R('h4', ['每層戶數少，出入單純', '一層戶數不多，居住單純']));
+    var heq = g('附屬設備').split('、').map(function(x) { return x.replace(/\(.*$/, '').trim(); }).filter(function(x) { return x && x !== '電梯'; });
+    if (heq.length) hx.push(R('h6', ['附有', '備有']) + heq.slice(0, 5).join('、') + (heq.length > 5 ? '等' : '') + R('h7', ['，入住準備更省事', '']));
+    if (hx.length) blocks.push(B('居家條件', hx.join('；')));
   }
-  if (t !== '土地' && g('有無車位') === '有') pts.push('附有車位。');
+  if (t !== '土地' && g('有無車位') === '有') {
+    var pm = g('停車方式'), pn = num(g('車位數量')), pk = /平面/.test(pm) ? '平面' : (/機械/.test(pm) ? '機械' : '');
+    var pk2 = /庭院/.test(pm) ? R('p2', ['庭院可停車', '有庭院停車空間']) : (/獨立車庫/.test(pm) ? R('p3', ['附獨立車庫', '備有獨立車庫']) : '');
+    var pTxt = pk2 || (R('p4', ['附有', '備有']) + pk + (isFinite(pn) && pn >= 2 ? '車位，數量不只一個' : '車位'));
+    blocks.push(B('停車', pTxt + R('p5', ['', '，停車不用愁', '，來訪、通勤都方便'])));
+  }
   // 4) 現況與環境
   var cur = [];
-  if (g('使用狀態') === '空置') cur.push('現況空置');
-  if (g('半徑300公尺是否有嫌惡設施') === '無') cur.push('半徑 300 公尺內無嫌惡設施');
-  if (cur.length) pts.push(cur.join('，') + '。');
+  if (g('使用狀態') === '空置') cur.push(R('c1', ['空置中，隨時可以安排現場參觀', '目前空置，接手時程好安排']));
+  if (g('半徑300公尺是否有嫌惡設施') === '無') cur.push(R('c2', ['半徑 300 公尺內無嫌惡設施', '300 公尺範圍內沒有嫌惡設施，環境較無疑慮']));
+  if (cur.length) blocks.push(B('現況環境', cur.join('；')));
   var life = [];
   if (clean(g('小學')) || clean(g('國中')) || clean(g('高中')) || clean(g('大學'))) life.push('學校');
   if (clean(g('醫療機構'))) life.push('醫療機構');
   if (clean(g('市場購物'))) life.push('市場');
   if (clean(g('公園綠地'))) life.push('公園綠地');
-  var near = life.length ? '周邊設有' + life.join('、') + '等，可就近利用' : '';
-  if (clean(g('鄰近交通'))) near = near ? near + '，鄰近交通資源' : '鄰近交通資源';
-  if (near) pts.push(near + '。');
-  if (pts.length < 2) return '';
-  pts.push(t === '土地' ? '歡迎來電洽詢，並安排現場看地。' : '歡迎來電洽詢，並安排現場看屋。');
-  return pts.join('');
+  if (life.length) blocks.push(B('生活機能', R('n1', ['周邊設有', '附近有', '生活圈內有']) + life.join('、') + R('n2', ['，可就近利用', '，日常所需就近就能處理', '，生活機能不遠'])));
+  var trTxt = clean(g('鄰近交通'));
+  if (trTxt) {
+    var trk = []; (trTxt.match(/交流道|國道|快速道路|高鐵|捷運|火車站|火車|台鐵|公車|客運|省道|港口|機場/g) || []).forEach(function(k) { if (trk.indexOf(k) < 0) trk.push(k); });
+    blocks.push(B('附近交通', trk.length ? R('n5', ['鄰近', '周邊有', '附近可利用']) + trk.slice(0, 4).join('、') + R('n6', ['等交通節點，往來較方便', '等交通資源', '，聯外交通有依靠']) : R('n4', ['鄰近交通資源', '交通資源就在附近', '周邊有交通資源可以利用'])));
+  }
+  if ((lead ? 1 : 0) + blocks.length < 2) return '';
+  // 每個分類一行（★標題：內容★），照固定順序排；每行裡的說法每次不同
+  var pts = lead ? ['★' + lead + '★'] : [];
+  blocks.forEach(function(b) { pts.push(b); });
+  return pts.join('\n');
 }
 function renderTypeFields(typeTab) {
   var container = document.getElementById('typeFields');
@@ -3407,9 +3464,9 @@ function renderTypeFields(typeTab) {
         e.preventDefault(); e.stopPropagation();
         var txt = genFeature_();
         if (!txt) { alert('上面已填的資料還太少，先填案件坐落、面積、使用分區等欄位再按'); return; }
-        if (el.value.trim() && !window.confirm('特色說明已經有內容，要用自動產生的取代嗎？\n\n' + txt)) return;
-        el.value = txt; el.dispatchEvent(new Event('input', { bubbles: true }));
-        showToast('已產生，請看過、修改後再送出', 'success', true);
+        if (el.value.trim() && el.value !== gb.__last && !window.confirm('特色說明已經有內容，要用自動產生的取代嗎？\n\n' + txt)) return;
+        el.value = txt; gb.__last = txt; el.dispatchEvent(new Event('input', { bubbles: true }));
+        showToast('已產生，不滿意可以再按一次換一種說法；請看過、修改後再送出', 'success', true);
       };
       el.parentNode.insertBefore(gb, el);
     }
