@@ -2604,7 +2604,10 @@ function hbpRender_() {
   var qi = document.createElement('input'); qi.type = 'text'; qi.className = 'hbp-q'; qi.placeholder = '搜尋名稱'; qi.value = q;
   cs.onchange = function() { st.county = cs.value; st.town = ''; hbpRender_(); };
   ts.onchange = function() { st.town = ts.value; hbpRender_(); };
-  qi.oninput = function() { var pos = qi.selectionStart; hbpRender_(); var n = body.querySelector('.hbp-q'); n.focus(); n.setSelectionRange(pos, pos); };
+  var qiGo = function() { var pos = qi.selectionStart; hbpRender_(); var n = body.querySelector('.hbp-q'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
+  qi.addEventListener('compositionstart', function() { qi._comp = true; });
+  qi.addEventListener('compositionend', function() { qi._comp = false; qiGo(); });
+  qi.oninput = function(e) { if (qi._comp || (e && e.isComposing)) return; qiGo(); };   // 注音／拼音輸入中不要重畫，否則字打不完整
   top.appendChild(cs); top.appendChild(ts); top.appendChild(qi); body.appendChild(top);
   var list = document.createElement('div'); list.className = 'hbp-list'; body.appendChild(list);
   var showSel = function() { ov.querySelector('.hbp-sel').textContent = input.value ? ('已選：' + input.value) : '還沒選'; };
