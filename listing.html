@@ -2671,13 +2671,14 @@ function hbpDistText_(m) { return m < 1000 ? ('約' + Math.round(m / 10) * 10 + 
 function hbpObjPoint_() {   // → Promise<[lat,lng] | null>：先用地圖選的座標，沒有再用地址轉座標
   var la = document.querySelector('#typeFields [data-label="座標(緯度)"]'), lo = document.querySelector('#typeFields [data-label="座標(經度)"]');
   var a = la ? parseFloat(la.value) : NaN, b = lo ? parseFloat(lo.value) : NaN;
-  if (isFinite(a) && isFinite(b)) return Promise.resolve([a, b]);
+  if (isFinite(a) && isFinite(b) && a >= 21 && a <= 27 && b >= 117 && b <= 123) return Promise.resolve([a, b]);   // 座標不在台灣範圍（例如 0、或緯經度填反）就當作沒有，改用地址定位
   var loc = document.querySelector('#typeFields [data-label="案件坐落"]'), det = document.getElementById('detailAddressInput');
-  var addr = (loc ? loc.value.trim() : '') + (det ? det.value.trim() : '');
-  if (!det || !det.value.trim() || addr.length < 8) return Promise.resolve(null);
+  var first = det ? det.value.split(/[；;、\n]/)[0].replace(/\s+/g, '') : '';   // 詳細地址有好幾個時只取第一個（跟後端存檔時一樣）
+  var addr = /^.{2}[縣市]/.test(first) ? first : ((loc ? loc.value.replace(/\s+/g, '') : '') + first);
+  if (!det || !first || addr.length < 8) return Promise.resolve(null);
   if (hbpGeocache_[addr] !== undefined) return Promise.resolve(hbpGeocache_[addr]);
   var lg = sharedLoginGet_(); if (!lg) return Promise.resolve(null);
-  return runServer('geocodeAddress', lg.name, lg.code, addr).then(function(r) { return (hbpGeocache_[addr] = (r && isFinite(r.lat) ? [r.lat, r.lng] : null)); }).catch(function() { return (hbpGeocache_[addr] = null); });
+  return runServer('geocodeAddress', lg.name, lg.code, addr).then(function(r) { return (hbpGeocache_[addr] = (r && isFinite(r.lat) && r.lat >= 21 && r.lat <= 27 && r.lng >= 117 && r.lng <= 123 ? [r.lat, r.lng] : null)); }).catch(function() { return (hbpGeocache_[addr] = null); });
 }
 function hbpNearest_(geo, kind, pt, n) {   // → [{name, town, m}]
   return hbpItems_(kind).map(function(x) {
