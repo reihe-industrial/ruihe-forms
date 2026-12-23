@@ -57,6 +57,13 @@
   h1 { font-family: "Noto Serif TC", "Noto Sans TC", serif; font-size: 23px; font-weight: 700;
     letter-spacing: 0.02em; margin: 4px 0 6px; color: var(--brand-dark); }
   .subtitle { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+  .lr-tab { padding: 9px 16px; border: 1px solid var(--line); background: #fff; color: var(--brand-dark); border-radius: 8px; cursor: pointer; font-size: 14.5px; font-weight: 600; }
+  .lr-tab.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .h-row { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; margin-bottom: 8px; }
+  .h-row .t { font-weight: 700; }
+  .h-row .m { font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 1.6; }
+  .h-st { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 99px; margin-left: 6px; background: #eef; color: #335; }
+  .h-st.s1 { background: #fff3cd; color: #7a5a00; } .h-st.s2 { background: #dbeafe; color: #1d4ed8; } .h-st.s3 { background: #dcfce7; color: #166534; } .h-st.s4 { background: #fee2e2; color: #b3261e; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
     padding: 20px; margin-bottom: 14px; }
   label.field-label { display: block; font-size: 13.5px; font-weight: 600; color: var(--ink); margin-bottom: 5px; }
@@ -207,6 +214,22 @@
   <h1>調謄本申請表</h1>
   <div class="subtitle">可以一次申請好幾個段，每一段各自勾選謄本種類</div>
   <div id="msgBox" class="msg" role="status"></div>
+
+  <div id="lrTabs" style="display:flex;gap:8px;margin:0 0 14px;">
+    <button type="button" id="tabNew" class="lr-tab on">申請謄本</button>
+    <button type="button" id="tabHist" class="lr-tab">我申調過的謄本</button>
+  </div>
+  <div id="lrHist" style="display:none;">
+    <div class="card">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input type="text" id="hKw" placeholder="搜尋：地段、地號、建號、地址…" style="flex:1;min-width:180px;">
+        <select id="hStatus" style="width:auto;"><option value="">全部狀態</option><option>待申請</option><option>已申請</option><option>已取得</option><option>重複申調</option><option>待確認</option></select>
+        <label style="font-size:13.5px;white-space:nowrap;"><input type="checkbox" id="hAll"> 看全公司（調之前先查有沒有人調過）</label>
+      </div>
+      <div id="hInfo" style="font-size:12.5px;color:var(--muted);margin-top:8px;"></div>
+    </div>
+    <div id="hList"></div>
+  </div>
 
   <div id="lrForm">
   <div class="card">
@@ -820,6 +843,50 @@ function bigNotice_(kind, title, text, btnText) {
   ov.style.display = 'flex';
   setTimeout(function() { try { b.focus(); } catch (e) {} }, 30);
 }
+
+// ===== 我申調過的謄本（115/12/23）：業務自己查，避免調過又忘記；也可以看全公司，調之前先查有沒有人調過 =====
+(function() {
+  var rows_ = [], loaded_ = '';
+  function $h(id) { return document.getElementById(id); }
+  function escH(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function show(which) {
+    $h('lrForm').style.display = which === 'new' ? '' : 'none';
+    $h('lrHist').style.display = which === 'hist' ? '' : 'none';
+    $h('tabNew').className = 'lr-tab' + (which === 'new' ? ' on' : '');
+    $h('tabHist').className = 'lr-tab' + (which === 'hist' ? ' on' : '');
+    if (which === 'hist') load(false);
+  }
+  function load(force) {
+    var all = $h('hAll').checked ? 'all' : 'mine';
+    if (!force && loaded_ === all) return;
+    var cred = null; try { cred = JSON.parse(localStorage.getItem('ruihe_login_v1') || 'null'); } catch (e) {}
+    if (!cred || !cred.name || !cred.code) { $h('hList').innerHTML = '<div class="card">登入已過期，請回首頁重新登入。</div>'; return; }
+    $h('hList').innerHTML = '<div class="card" style="color:#667;">讀取中…</div>';
+    runServer('regMyRequests', cred.name, cred.code, all).then(function(r) {
+      rows_ = r.rows || []; loaded_ = all; render();
+    }).catch(function(err) { $h('hList').innerHTML = '<div class="card" style="color:#B3261E;">讀取失敗：' + escH(err && err.message || err) + '</div>'; });
+  }
+  function render() {
+    var kw = $h('hKw').value.replace(/\s+/g, '').toLowerCase(), st = $h('hStatus').value, all = $h('hAll').checked;
+    var list = rows_.filter(function(r) {
+      if (st && r.status !== st) return false;
+      if (!kw) return true;
+      return (r.county + r.town + r.district + r.lot + r.building + r.address + r.types + r.biz + r.note).replace(/\s+/g, '').toLowerCase().indexOf(kw) !== -1;
+    });
+    $h('hInfo').textContent = (all ? '全公司' : '我的') + '申調紀錄共 ' + rows_.length + ' 筆' + (list.length !== rows_.length ? '，符合條件 ' + list.length + ' 筆' : '') + '（最新的在前，最多顯示最近 500 筆）';
+    var cls = { '待申請': 's1', '已申請': 's2', '已取得': 's3', '重複申調': 's4', '待確認': 's4' };
+    $h('hList').innerHTML = list.length ? list.map(function(r) {
+      var place = r.county + r.town + r.district + (r.lot ? ' ' + r.lot + '地號' : '') + (r.building ? ' ' + r.building + '建號' : '');
+      return '<div class="h-row"><div class="t">' + escH(place || '（沒填地段）') + '<span class="h-st ' + (cls[r.status] || '') + '">' + escH(r.status) + '</span></div>' +
+        '<div class="m">' + escH(r.types || '') + (r.address ? '｜' + escH(r.address) : '') + '</div>' +
+        '<div class="m">申請日 ' + escH(r.ts.split(' ')[0]) + (all ? '｜業務：' + escH(r.biz) : '') + (r.note ? '｜備註：' + escH(r.note) : '') + '</div></div>';
+    }).join('') : '<div class="card" style="color:#667;">沒有符合的申調紀錄。</div>';
+  }
+  $h('tabNew').onclick = function() { show('new'); };
+  $h('tabHist').onclick = function() { show('hist'); };
+  $h('hKw').oninput = render; $h('hStatus').onchange = render;
+  $h('hAll').onchange = function() { load(true); };
+})();
 </script>
 </body>
 </html>
